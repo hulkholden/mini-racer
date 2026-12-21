@@ -446,7 +446,8 @@ export class ArcadeCarPhysics {
     this.wheelSpin += (vFwd / WHEEL_RADIUS) * FIXED_DT;
 
     this.braking =
-      (input.brake > 0.1 && vFwd > 1.0) || (input.throttle > 0.1 && vFwd < -1.0);
+      !input.hold &&
+      ((input.brake > 0.1 && vFwd > 1.0) || (input.throttle > 0.1 && vFwd < -1.0));
     this.drifting =
       this.grounded &&
       ((input.drift && Math.abs(vFwd) > 6.0) || (Math.abs(vLat) > 5.2 && Math.abs(vFwd) > 8.0));
@@ -477,7 +478,10 @@ export class ArcadeCarPhysics {
     if (this.grounded) {
       // Longitudinal acceleration / braking / reverse
       let accel = 0;
-      if (input.throttle > 0.01) {
+      if (input.hold) {
+        // Starting-grid hold: cancel any longitudinal velocity without ever engaging reverse
+        accel = -vFwd / FIXED_DT;
+      } else if (input.throttle > 0.01) {
         if (vFwd < -0.6) {
           accel = params.brakeDecel * input.throttle;
         } else {
@@ -563,7 +567,7 @@ export class ArcadeCarPhysics {
         // Normal open-track drive & lateral grip (also active immediately when steering away from a wall!)
         const grip = input.drift ? params.driftGrip : params.lateralGrip;
         const maxLatCancel = Math.abs(vLat) / FIXED_DT;
-        const latDecel = Math.min(maxLatCancel, Math.abs(vLat) * grip);
+        const latDecel = input.hold ? maxLatCancel : Math.min(maxLatCancel, Math.abs(vLat) * grip);
         const latImpulse = -Math.sign(vLat) * latDecel * mass * FIXED_DT;
 
         this.driveImpulse
@@ -607,8 +611,9 @@ export class ArcadeCarPhysics {
       const speedCurve = THREE.MathUtils.lerp(params.steerLowSpeedBoost, 0.84, speedNorm);
       const driftMult = input.drift ? params.driftSteerBoost : 1.0;
 
-      let targetYawRate =
-        input.steer * params.steerRate * moveFactor * speedCurve * driftMult * dirSign;
+      let targetYawRate = input.hold
+        ? 0
+        : input.steer * params.steerRate * moveFactor * speedCurve * driftMult * dirSign;
 
       let yawBlend = Math.min(0.45, 16.0 * FIXED_DT);
       if (inWallSlide) {

@@ -730,7 +730,7 @@ async function bootstrap(): Promise<void> {
     accumulator += frameDt;
     const input = inputManager.sample();
     const simInput = countdownLocked
-      ? { throttle: 0, brake: 1, steer: input.steer, drift: false }
+      ? { throttle: 0, brake: 0, steer: input.steer, drift: false, hold: true }
       : input;
 
     while (accumulator >= FIXED_DT) {

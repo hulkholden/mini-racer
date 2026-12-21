@@ -6,6 +6,8 @@ export interface CarInput {
   brake: number; // 0..1
   steer: number; // -1 (right) .. +1 (left)
   drift: boolean;
+  /** Parking hold (e.g. starting-grid countdown): cancels motion without reversing. */
+  hold?: boolean;
 }
 
 /**
