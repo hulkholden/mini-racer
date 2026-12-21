@@ -1,11 +1,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+export interface RearWheelAnchor {
+  x: number;
+  z: number;
+  width: number;
+}
+
 export interface CarVisualRig {
   root: THREE.Group;
   bodyGroup: THREE.Group;
   frontSteerPivots: THREE.Object3D[];
   wheelSpinNodes: THREE.Object3D[];
+  rearWheelAnchors: [RearWheelAnchor, RearWheelAnchor];
   setWheelAnimation: (steerAngle: number, wheelSpin: number) => void;
   setVisualPitchRoll: (pitch: number, roll: number) => void;
   setGhostAppearance: (colorHex: number, opacity: number) => void;
@@ -122,6 +129,10 @@ export function createCarRig(
 
   const frontSteerPivots: THREE.Object3D[] = [];
   const wheelSpinNodes: THREE.Object3D[] = [];
+  const rearWheelAnchors: [RearWheelAnchor, RearWheelAnchor] = [
+    { x: -0.56, z: 0.66, width: 0.22 },
+    { x: 0.56, z: 0.66, width: 0.22 },
+  ];
 
   // Build local pivot hierarchies for each wheel corner by baking each wheel/rim
   // mesh's transform into bodyGroup Y-up space and recentering at its true center.
@@ -148,6 +159,15 @@ export function createCarRig(
 
     const centerLocal = new THREE.Vector3();
     cornerBox.getCenter(centerLocal);
+
+    if (c === 'rl' || c === 'rr') {
+      const wheelWidth = Math.max(0.16, cornerBox.max.x - cornerBox.min.x);
+      rearWheelAnchors[c === 'rl' ? 0 : 1] = {
+        x: centerLocal.x,
+        z: centerLocal.z,
+        width: wheelWidth,
+      };
+    }
 
     const steerPivot = new THREE.Group();
     steerPivot.position.copy(centerLocal);
@@ -178,6 +198,7 @@ export function createCarRig(
     bodyGroup,
     frontSteerPivots,
     wheelSpinNodes,
+    rearWheelAnchors,
     setWheelAnimation(steerAngle: number, wheelSpin: number) {
       for (const p of frontSteerPivots) {
         p.rotation.y = steerAngle;
@@ -202,52 +223,4 @@ export function createCarRig(
   };
 }
 
-/**
- * Lightweight ring-buffer skidmark decal system for drift feedback on the checkerboard.
- */
-export class SkidMarkSystem {
-  readonly mesh: THREE.InstancedMesh;
-  private readonly maxMarks: number;
-  private cursor = 0;
-  private count = 0;
-  private readonly dummy = new THREE.Object3D();
-
-  constructor(maxMarks = 600) {
-    this.maxMarks = maxMarks;
-    const geo = new THREE.PlaneGeometry(0.24, 0.72);
-    geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0x16181f,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -3,
-    });
-    this.mesh = new THREE.InstancedMesh(geo, mat, maxMarks);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.mesh.count = 0;
-    this.mesh.frustumCulled = false;
-  }
-
-  addMark(x: number, y: number, z: number, yaw: number, lengthScale = 1): void {
-    this.dummy.position.set(x, y + 0.035, z);
-    this.dummy.rotation.set(0, yaw, 0);
-    this.dummy.scale.set(1, 1, lengthScale);
-    this.dummy.updateMatrix();
-    this.mesh.setMatrixAt(this.cursor, this.dummy.matrix);
-    this.cursor = (this.cursor + 1) % this.maxMarks;
-    if (this.count < this.maxMarks) {
-      this.count++;
-      this.mesh.count = this.count;
-    }
-    this.mesh.instanceMatrix.needsUpdate = true;
-  }
-
-  clear(): void {
-    this.cursor = 0;
-    this.count = 0;
-    this.mesh.count = 0;
-    this.mesh.instanceMatrix.needsUpdate = true;
-  }
-}
+export { SkidMarkSystem } from './skidMarks';

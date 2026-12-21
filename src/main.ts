@@ -199,7 +199,7 @@ async function bootstrap(): Promise<void> {
   });
   trackScene.add(playerRig.root);
 
-  const skidMarks = new SkidMarkSystem(700);
+  const skidMarks = new SkidMarkSystem(2400);
   trackScene.add(skidMarks.mesh);
 
   let physics = await ArcadeCarPhysics.create(track.colliderData, track.spawn, physicsParams);
@@ -225,7 +225,7 @@ async function bootstrap(): Promise<void> {
 
   let simTick = 0;
   let ghostColorCursor = 1;
-  let skidTickCounter = 0;
+  let lastSkidSimTime = -FIXED_DT;
   let wasBraking = false;
   let countdownLocked = false;
   let countdownTimers: number[] = [];
@@ -273,6 +273,8 @@ async function bootstrap(): Promise<void> {
   const resetCar = (silent = false): void => {
     clearCountdown();
     physics.reset();
+    skidMarks.endAll();
+    lastSkidSimTime = (simTick - 1) * FIXED_DT;
     ghostRecorder.reset();
     lapTracker.reset(simTick, track.spawn.position);
     dynamicCamera.snapTo(track.spawn.position, cameraParams);
@@ -293,6 +295,7 @@ async function bootstrap(): Promise<void> {
     Object.assign(physicsParams, DEFAULT_PHYSICS_PARAMS, car.physicsOverrides ?? {});
 
     // Rebuild player visual rig cleanly
+    skidMarks.endAll();
     trackScene.remove(playerRig.root);
     playerRig = createCarRig(activeCarTemplate, {
       ghost: false,
@@ -369,6 +372,7 @@ async function bootstrap(): Promise<void> {
 
     if (!isRacing) {
       clearCountdown();
+      skidMarks.endAll();
       tunePanel.hidden = true;
       debugPanel.hidden = true;
       playerRig.root.visible = false;
@@ -656,6 +660,51 @@ async function bootstrap(): Promise<void> {
   const carVel = new THREE.Vector3();
   const carForward = new THREE.Vector3();
   const tickPos = new THREE.Vector3();
+  const skidPosePos = new THREE.Vector3();
+  const skidPoseQuat = new THREE.Quaternion();
+  const skidWheelOffset = new THREE.Vector3();
+
+  const updateSkidMarksForPose = (
+    pos: THREE.Vector3,
+    quat: THREE.Quaternion,
+    grounded: boolean,
+    drifting: boolean,
+    speed: number,
+    lateralSpeed: number,
+    dt: number,
+  ): void => {
+    if (!grounded || speed <= 2.0) {
+      skidMarks.endAll();
+      return;
+    }
+
+    const baseIntensity =
+      drifting && speed > 2.5
+        ? Math.min(1, Math.max(0.45, Math.abs(lateralSpeed) / 9.0))
+        : 0;
+    const loadBias =
+      baseIntensity > 0 ? Math.max(-0.1, Math.min(0.1, lateralSpeed * 0.015)) : 0;
+
+    for (let i = 0; i < 2; i++) {
+      const anchor = playerRig.rearWheelAnchors[i]!;
+      skidWheelOffset
+        .set(anchor.x, -activeCarDef.rideHeightOffset, anchor.z)
+        .applyQuaternion(quat);
+      const wheelIntensity =
+        baseIntensity > 0
+          ? Math.max(0, Math.min(1, baseIntensity * (i === 0 ? 1 - loadBias : 1 + loadBias)))
+          : 0;
+      skidMarks.updateChannel(
+        i,
+        pos.x + skidWheelOffset.x,
+        pos.z + skidWheelOffset.z,
+        anchor.width * 1.12,
+        wheelIntensity,
+        dt,
+        track.sampleHeight,
+      );
+    }
+  };
 
   const frame = (nowMs: number): void => {
     requestAnimationFrame(frame);
@@ -740,16 +789,21 @@ async function bootstrap(): Promise<void> {
       }
       wasBraking = telem.braking;
 
-      if (telem.drifting && telem.grounded && telem.speed > 2.5) {
-        skidTickCounter++;
-        const v = physics.getVelocity(carVel);
-        const travelYaw = Math.atan2(v.x, v.z);
-        const stepLenScale = Math.max(0.5, (telem.speed * FIXED_DT) / 0.55);
-        for (const wp of telem.rearWheelWorldPositions) {
-          const groundY = track.sampleHeight(wp.x, wp.z);
-          skidMarks.addMark(wp.x, groundY, wp.z, travelYaw, stepLenScale);
-        }
-      }
+      const stepSimTime = (simTick - 1) * FIXED_DT;
+      const stepDt = Math.max(0, stepSimTime - lastSkidSimTime);
+      lastSkidSimTime = stepSimTime;
+      const prev = physics.prevPose;
+      skidPosePos.set(prev.px, prev.py, prev.pz);
+      skidPoseQuat.set(prev.qx, prev.qy, prev.qz, prev.qw);
+      updateSkidMarksForPose(
+        skidPosePos,
+        skidPoseQuat,
+        telem.grounded,
+        telem.drifting,
+        telem.speed,
+        telem.lateralSpeed,
+        stepDt,
+      );
 
       accumulator -= FIXED_DT;
     }
@@ -761,6 +815,19 @@ async function bootstrap(): Promise<void> {
     playerRig.setWheelAnimation(anim.steerAngle, anim.wheelSpin);
 
     const telemetry = physics.getTelemetry();
+    const renderSimTime = (simTick - 1 + alpha) * FIXED_DT;
+    const renderDt = Math.max(0, renderSimTime - lastSkidSimTime);
+    lastSkidSimTime = Math.max(lastSkidSimTime, renderSimTime);
+    updateSkidMarksForPose(
+      interpPos,
+      interpQuat,
+      telemetry.grounded,
+      telemetry.drifting,
+      telemetry.speed,
+      telemetry.lateralSpeed,
+      renderDt,
+    );
+    skidMarks.commitGpuUpdates();
     const targetRoll = THREE.MathUtils.clamp(-telemetry.lateralSpeed * 0.015, -0.14, 0.14);
     const targetPitch = THREE.MathUtils.clamp(
       (input.throttle - input.brake) * -0.045,
@@ -807,6 +874,7 @@ async function bootstrap(): Promise<void> {
 
   window.addEventListener('beforeunload', () => {
     clearCountdown();
+    skidMarks.dispose();
     audio.dispose();
     inputManager.dispose();
     window.removeEventListener('keydown', handleMenuKeyDown);
