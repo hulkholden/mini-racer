@@ -1,3 +1,4 @@
 node_modules/
 dist/
+public/assets/sfx-bundle.bin
 .DS_Store

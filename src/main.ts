@@ -14,6 +14,7 @@ import { GhostRecorder, MultiGhostPlayer } from './ghost/ghostSystem';
 import { InputManager } from './input/inputManager';
 import { formatLapTime, LapTracker } from './race/lapTracker';
 import { mountTunePanel } from './ui/tunePanel';
+import { AudioEngine } from './audio/audioEngine';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -26,6 +27,8 @@ async function bootstrap(): Promise<void> {
   const hudGhostCount = document.getElementById('hud-ghost-count')!;
   const hudAirborne = document.getElementById('hud-airborne')!;
   const hudDrift = document.getElementById('hud-drift')!;
+  const btnRaceStart = document.getElementById('btn-race-start')!;
+  const btnToggleAudio = document.getElementById('btn-toggle-audio')!;
   const btnToggleGhosts = document.getElementById('btn-toggle-ghosts')!;
   const btnReset = document.getElementById('btn-reset')!;
   const btnClearGhosts = document.getElementById('btn-clear-ghosts')!;
@@ -33,6 +36,7 @@ async function bootstrap(): Promise<void> {
   const tunePanel = document.getElementById('tune-panel')!;
   const tuneControls = document.getElementById('tune-controls')!;
   const btnTuneReset = document.getElementById('btn-tune-reset')!;
+  const countdownBanner = document.getElementById('countdown-banner')!;
   const toastEl = document.getElementById('toast')!;
 
   let toastTimer: number | null = null;
@@ -110,6 +114,14 @@ async function bootstrap(): Promise<void> {
   );
   dynamicCamera.snapTo(track.spawn.position, cameraParams);
 
+  // 4.5. Web Audio SFX Engine (preloads single ID3-stripped sfx-bundle.bin)
+  const audio = new AudioEngine();
+  void audio.preload('./assets/sfx-bundle.bin');
+  const updateAudioHud = (): void => {
+    btnToggleAudio.textContent = `SFX: ${audio.isMuted ? 'OFF' : 'ON'}`;
+  };
+  updateAudioHud();
+
   // 5. Lap Tracker & Deterministic Multi-Ghost System
   const lapTracker = new LapTracker(track.startGate, track.checkpoints);
   const ghostRecorder = new GhostRecorder();
@@ -130,13 +142,66 @@ async function bootstrap(): Promise<void> {
   let simTick = 0;
   let ghostColorCursor = loadedGhosts + 1;
   let skidTickCounter = 0;
+  let wasBraking = false;
+  let countdownLocked = false;
+  let countdownTimers: number[] = [];
 
-  const resetCar = (): void => {
+  const clearCountdown = (): void => {
+    for (const id of countdownTimers) window.clearTimeout(id);
+    countdownTimers = [];
+    countdownLocked = false;
+    countdownBanner.hidden = true;
+    countdownBanner.classList.remove('go');
+  };
+
+  const resetCar = (silent = false): void => {
+    clearCountdown();
     physics.reset();
     ghostRecorder.reset();
     lapTracker.reset(simTick, track.spawn.position);
     dynamicCamera.snapTo(track.spawn.position, cameraParams);
-    showToast('Reset to Start Line', 1200);
+    wasBraking = false;
+    if (!silent) showToast('Reset to Start Line', 1200);
+  };
+
+  const startRaceCountdown = (): void => {
+    audio.unlock();
+    resetCar(true);
+    countdownLocked = true;
+
+    const steps: Array<{ ms: number; label: string; isGo: boolean }> = [
+      { ms: 0, label: '3', isGo: false },
+      { ms: 820, label: '2', isGo: false },
+      { ms: 1640, label: '1', isGo: false },
+      { ms: 2460, label: 'GO!', isGo: true },
+    ];
+
+    for (const s of steps) {
+      countdownTimers.push(
+        window.setTimeout(() => {
+          countdownBanner.textContent = s.label;
+          countdownBanner.classList.toggle('go', s.isGo);
+          countdownBanner.hidden = false;
+          audio.playCountdownPip(s.isGo);
+          if (s.isGo) {
+            countdownLocked = false;
+          }
+        }, s.ms),
+      );
+    }
+
+    countdownTimers.push(
+      window.setTimeout(() => {
+        countdownBanner.hidden = true;
+        countdownBanner.classList.remove('go');
+      }, 3250),
+    );
+  };
+
+  const toggleAudio = (): void => {
+    audio.unlock();
+    audio.toggleMute();
+    updateAudioHud();
   };
 
   const toggleGhosts = (): void => {
@@ -148,6 +213,14 @@ async function bootstrap(): Promise<void> {
     tunePanel.hidden = !tunePanel.hidden;
   };
 
+  btnRaceStart.addEventListener('click', () => {
+    startRaceCountdown();
+    btnRaceStart.blur();
+  });
+  btnToggleAudio.addEventListener('click', () => {
+    toggleAudio();
+    btnToggleAudio.blur();
+  });
   btnReset.addEventListener('click', () => {
     resetCar();
     btnReset.blur();
@@ -170,9 +243,13 @@ async function bootstrap(): Promise<void> {
   });
 
   const inputManager = new InputManager({
-    onReset: resetCar,
+    onReset: () => resetCar(),
     onToggleGhosts: toggleGhosts,
     onToggleTune: toggleTune,
+    onHorn: () => audio.playHorn(),
+    onToggleMute: toggleAudio,
+    onStartCountdown: startRaceCountdown,
+    onAnyGesture: () => audio.unlock(),
   });
 
   window.addEventListener('resize', () => {
@@ -204,11 +281,24 @@ async function bootstrap(): Promise<void> {
     accumulator += frameDt;
 
     const input = inputManager.sample();
+    const simInput = countdownLocked
+      ? { throttle: 0, brake: 1, steer: input.steer, drift: false }
+      : input;
 
     // Fixed-tick physics & deterministic ghost recording
     while (accumulator >= FIXED_DT) {
-      physics.step(input, physicsParams);
+      physics.step(simInput, physicsParams);
       simTick++;
+
+      // Trigger wall-bump & jump-landing SFX on fresh impacts
+      const wallImpact = physics.consumeWallImpactSpeed();
+      if (wallImpact > 0) {
+        audio.playWallBump(wallImpact);
+      }
+      const landImpact = physics.consumeLandingIntensity();
+      if (landImpact > 0) {
+        audio.playJumpLand(landImpact);
+      }
 
       tickPos.set(physics.currPose.px, physics.currPose.py, physics.currPose.pz);
 
@@ -250,6 +340,12 @@ async function bootstrap(): Promise<void> {
 
       // Drop continuous rear-tire skidmarks aligned along the tire travel vector when drifting
       const telem = physics.getTelemetry();
+      // Play brake chirp on rising edge of hard braking
+      if (telem.braking && !wasBraking && telem.grounded && telem.speed > 5.5) {
+        audio.playBrake();
+      }
+      wasBraking = telem.braking;
+
       if (telem.drifting && telem.grounded && telem.speed > 2.5) {
         skidTickCounter++;
         const v = physics.getVelocity(carVel);
@@ -299,6 +395,16 @@ async function bootstrap(): Promise<void> {
       cameraParams,
     );
 
+    // Update continuous engine idle/rev crossfade & drift skid audio
+    // (Allow revving the engine in place during 3-2-1 countdown!)
+    audio.updateCarLoops(frameDt, {
+      speedRatio: telemetry.speed / Math.max(1, physicsParams.maxSpeed),
+      throttle: input.throttle,
+      grounded: telemetry.grounded,
+      drifting: telemetry.drifting,
+      lateralSpeed: telemetry.lateralSpeed,
+    });
+
     // Update HUD
     hudTime.textContent = formatLapTime(lapElapsedSec);
     const kmh = Math.round(telemetry.speed * 3.6);
@@ -314,6 +420,8 @@ async function bootstrap(): Promise<void> {
 
   // Clean up on HMR reload if Bun hot-reloads
   window.addEventListener('beforeunload', () => {
+    clearCountdown();
+    audio.dispose();
     inputManager.dispose();
   });
 }

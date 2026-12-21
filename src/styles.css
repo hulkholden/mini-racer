@@ -294,6 +294,29 @@ body {
   cursor: pointer;
 }
 
+.countdown-banner {
+  position: fixed;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 92px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--accent-gold);
+  text-shadow:
+    0 6px 28px rgba(0, 0, 0, 0.72),
+    0 0 24px rgba(255, 200, 71, 0.45);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.countdown-banner.go {
+  color: #4ade80;
+  text-shadow:
+    0 6px 28px rgba(0, 0, 0, 0.72),
+    0 0 32px rgba(74, 222, 128, 0.65);
+}
+
 .toast {
   position: fixed;
   top: 24px;

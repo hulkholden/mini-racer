@@ -1,0 +1,308 @@
+import { unpackSfxBundle } from './sfxBundle';
+import {
+  getSfxVariantFilenames,
+  pickNextVariantIndex,
+  SFX_ASSET_IDS,
+  SFX_CATALOG,
+  type SfxId,
+} from './sfxCatalog';
+
+const MUTED_STORAGE_KEY = 'mini-racer:audio:muted';
+const MASTER_VOLUME = 0.78;
+
+const MIN_INTERVAL_MS: Partial<Record<SfxId, number>> = {
+  'wall-bump': 130,
+  'jump-land': 260,
+  brake: 320,
+  horn: 140,
+  'countdown-pip': 120,
+  'countdown-go': 200,
+};
+
+export interface CarAudioFrame {
+  speedRatio: number; // 0..1+
+  throttle: number; // 0..1
+  grounded: boolean;
+  drifting: boolean;
+  lateralSpeed: number;
+}
+
+/**
+ * Web Audio SFX engine for Mini Racer.
+ * Preloads the single ID3-stripped `sfx-bundle.bin` pack, unlocks cleanly on first user
+ * interaction, runs continuous engine + drift loops, and plays non-repeating one-shot variants.
+ */
+export class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private rawFiles: Map<string, ArrayBuffer> | null = null;
+  private readonly buffers = new Map<SfxId, AudioBuffer[]>();
+  private readonly lastVariant = new Map<SfxId, number>();
+  private readonly lastPlayMs = new Map<SfxId, number>();
+
+  private decodeStarted = false;
+  private loopsStarted = false;
+  private muted: boolean;
+
+  // Continuous engine + drift nodes
+  private engineFilter: BiquadFilterNode | null = null;
+  private idleSrc: AudioBufferSourceNode | null = null;
+  private revSrc: AudioBufferSourceNode | null = null;
+  private idleGain: GainNode | null = null;
+  private revGain: GainNode | null = null;
+  private skidSrc: AudioBufferSourceNode | null = null;
+  private skidGain: GainNode | null = null;
+  private smoothRpm = 0;
+
+  constructor() {
+    this.muted = this.readStoredMuted();
+  }
+
+  private readStoredMuted(): boolean {
+    try {
+      return localStorage.getItem(MUTED_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  get isMuted(): boolean {
+    return this.muted;
+  }
+
+  setMuted(m: boolean): void {
+    this.muted = m;
+    try {
+      localStorage.setItem(MUTED_STORAGE_KEY, m ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(m ? 0 : MASTER_VOLUME, this.ctx.currentTime, 0.03);
+    }
+  }
+
+  toggleMute(): boolean {
+    this.setMuted(!this.muted);
+    return this.muted;
+  }
+
+  /** Fetches the packed binary SFX bundle immediately so RAM is warm before user gesture. */
+  async preload(bundleUrl = './assets/sfx-bundle.bin'): Promise<void> {
+    try {
+      const res = await fetch(bundleUrl);
+      if (!res.ok) return;
+      const buf = await res.arrayBuffer();
+      this.rawFiles = unpackSfxBundle(buf);
+      if (this.ctx && !this.decodeStarted) {
+        void this.decodeAll();
+      }
+    } catch (err) {
+      console.warn('SFX preload skipped:', err);
+    }
+  }
+
+  /** Unlocks/creates the Web Audio context on first user input (keyboard, pointer, or button). */
+  unlock(): void {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.muted ? 0 : MASTER_VOLUME;
+      this.masterGain.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+    if (this.rawFiles && !this.decodeStarted) {
+      void this.decodeAll();
+    }
+  }
+
+  private async decodeAll(): Promise<void> {
+    if (!this.ctx || !this.rawFiles || this.decodeStarted) return;
+    this.decodeStarted = true;
+
+    await Promise.all(
+      SFX_ASSET_IDS.map(async (id) => {
+        const fileNames = getSfxVariantFilenames(id);
+        const decoded: AudioBuffer[] = [];
+        for (const file of fileNames) {
+          const raw = this.rawFiles?.get(file);
+          if (!raw || !this.ctx) continue;
+          try {
+            const buf = await this.ctx.decodeAudioData(raw.slice(0));
+            decoded.push(buf);
+          } catch (err) {
+            console.warn(`Failed decoding ${file}:`, err);
+          }
+        }
+        if (decoded.length > 0) {
+          this.buffers.set(id, decoded);
+        }
+      }),
+    );
+
+    this.startContinuousLoops();
+  }
+
+  private startContinuousLoops(): void {
+    if (this.loopsStarted || !this.ctx || !this.masterGain) return;
+    const idleBuf = this.buffers.get('engine-idle')?.[0];
+    const revBuf = this.buffers.get('engine-rev')?.[0];
+    const skidBuf = this.buffers.get('skid-loop')?.[0];
+    if (!idleBuf || !revBuf) return;
+
+    this.loopsStarted = true;
+    const now = this.ctx.currentTime;
+
+    this.engineFilter = this.ctx.createBiquadFilter();
+    this.engineFilter.type = 'lowpass';
+    this.engineFilter.frequency.setValueAtTime(1400, now);
+    this.engineFilter.Q.setValueAtTime(0.7, now);
+    this.engineFilter.connect(this.masterGain);
+
+    this.idleGain = this.ctx.createGain();
+    this.idleGain.gain.setValueAtTime(0.0001, now);
+    this.idleGain.connect(this.engineFilter);
+
+    this.revGain = this.ctx.createGain();
+    this.revGain.gain.setValueAtTime(0.0001, now);
+    this.revGain.connect(this.engineFilter);
+
+    this.idleSrc = this.ctx.createBufferSource();
+    this.idleSrc.buffer = idleBuf;
+    this.idleSrc.loop = true;
+    this.idleSrc.connect(this.idleGain);
+    this.idleSrc.start(now);
+
+    this.revSrc = this.ctx.createBufferSource();
+    this.revSrc.buffer = revBuf;
+    this.revSrc.loop = true;
+    this.revSrc.connect(this.revGain);
+    this.revSrc.start(now);
+
+    if (skidBuf) {
+      this.skidGain = this.ctx.createGain();
+      this.skidGain.gain.setValueAtTime(0.0001, now);
+      this.skidGain.connect(this.masterGain);
+
+      this.skidSrc = this.ctx.createBufferSource();
+      this.skidSrc.buffer = skidBuf;
+      this.skidSrc.loop = true;
+      this.skidSrc.connect(this.skidGain);
+      this.skidSrc.start(now);
+    }
+  }
+
+  /** Updates continuous engine RPM crossfade and drift tire squeal every render frame. */
+  updateCarLoops(dt: number, state: CarAudioFrame): void {
+    if (!this.loopsStarted || !this.ctx || !this.idleGain || !this.revGain || !this.idleSrc || !this.revSrc || !this.engineFilter) {
+      return;
+    }
+
+    const clampedSpeed = Math.max(0, Math.min(1.15, state.speedRatio));
+    const targetRpm = Math.min(
+      1,
+      clampedSpeed * 0.82 + state.throttle * 0.24 + (!state.grounded && state.throttle > 0.1 ? 0.14 : 0),
+    );
+    const alpha = 1 - Math.exp(-8.5 * Math.min(0.05, dt));
+    this.smoothRpm += (targetRpm - this.smoothRpm) * alpha;
+
+    const now = this.ctx.currentTime;
+    const t = this.smoothRpm;
+
+    const idleLevel = (1 - t * 0.82) * SFX_CATALOG['engine-idle'].defaultGain * 0.72;
+    const revLevel = Math.pow(t, 0.88) * SFX_CATALOG['engine-rev'].defaultGain * 0.82;
+    const airPitchBoost = !state.grounded ? 0.08 : 0;
+
+    this.idleGain.gain.setTargetAtTime(idleLevel, now, 0.04);
+    this.revGain.gain.setTargetAtTime(revLevel, now, 0.04);
+    this.idleSrc.playbackRate.setTargetAtTime(0.94 + t * 0.42 + airPitchBoost, now, 0.04);
+    this.revSrc.playbackRate.setTargetAtTime(0.76 + t * 0.62 + airPitchBoost, now, 0.04);
+    this.engineFilter.frequency.setTargetAtTime(1150 + t * 3200, now, 0.05);
+
+    if (this.skidGain && this.skidSrc) {
+      const slipStrength = state.drifting && state.grounded
+        ? Math.min(1, Math.max(0.35, Math.abs(state.lateralSpeed) / 9.5))
+        : 0;
+      const targetSkidGain = slipStrength * SFX_CATALOG['skid-loop'].defaultGain;
+      this.skidGain.gain.setTargetAtTime(targetSkidGain, now, slipStrength > 0 ? 0.035 : 0.05);
+      if (slipStrength > 0) {
+        this.skidSrc.playbackRate.setTargetAtTime(0.9 + clampedSpeed * 0.28, now, 0.05);
+      }
+    }
+  }
+
+  /** Plays a one-shot SFX with non-repeating variant selection, cooldown, and optional gain/pitch scaling. */
+  playOneShot(id: SfxId, options?: { gainScale?: number; pitchScale?: number }): void {
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    const list = this.buffers.get(id);
+    if (!list || list.length === 0) return;
+
+    const nowMs = performance.now();
+    const minGap = MIN_INTERVAL_MS[id] ?? 60;
+    const prevMs = this.lastPlayMs.get(id) ?? -Infinity;
+    if (nowMs - prevMs < minGap) return;
+    this.lastPlayMs.set(id, nowMs);
+
+    const idx = pickNextVariantIndex(list.length, this.lastVariant.get(id));
+    this.lastVariant.set(id, idx);
+
+    const entry = SFX_CATALOG[id];
+    const src = this.ctx.createBufferSource();
+    src.buffer = list[idx]!;
+
+    const jitter = entry.pitchJitter > 0 ? (Math.random() * 2 - 1) * entry.pitchJitter : 0;
+    src.playbackRate.value = (options?.pitchScale ?? 1) + jitter;
+
+    const gain = this.ctx.createGain();
+    gain.gain.value = entry.defaultGain * (options?.gainScale ?? 1);
+
+    src.connect(gain);
+    gain.connect(this.masterGain);
+    src.start();
+  }
+
+  playWallBump(impactSpeed: number): void {
+    if (impactSpeed < 2.2) return;
+    const intensity = Math.min(1, (impactSpeed - 2.2) / 14);
+    this.playOneShot('wall-bump', {
+      gainScale: 0.4 + intensity * 0.65,
+      pitchScale: 0.94 + intensity * 0.14,
+    });
+  }
+
+  playJumpLand(landingIntensity: number): void {
+    if (landingIntensity <= 0) return;
+    const norm = Math.min(1, Math.max(0, (landingIntensity - 2.5) / 8));
+    this.playOneShot('jump-land', {
+      gainScale: 0.55 + norm * 0.5,
+      pitchScale: 0.95 + norm * 0.1,
+    });
+  }
+
+  playBrake(): void {
+    this.playOneShot('brake');
+  }
+
+  playHorn(): void {
+    this.playOneShot('horn');
+  }
+
+  playCountdownPip(isGo: boolean): void {
+    this.playOneShot(isGo ? 'countdown-go' : 'countdown-pip');
+  }
+
+  dispose(): void {
+    try {
+      this.idleSrc?.stop();
+      this.revSrc?.stop();
+      this.skidSrc?.stop();
+      void this.ctx?.close();
+    } catch {
+      // ignore
+    }
+  }
+}

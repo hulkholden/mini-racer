@@ -49,6 +49,10 @@ export class ArcadeCarPhysics {
   private forwardSpeed = 0;
   private lateralSpeed = 0;
   private wasTouchingWall = false;
+  private lastWallImpactSpeed = 0;
+  private airborneTicks = 0;
+  private peakFallSpeed = 0;
+  private lastLandingIntensity = 0;
 
   readonly prevPose: VehiclePose;
   readonly currPose: VehiclePose;
@@ -180,6 +184,10 @@ export class ArcadeCarPhysics {
     this.forwardSpeed = 0;
     this.lateralSpeed = 0;
     this.wasTouchingWall = false;
+    this.lastWallImpactSpeed = 0;
+    this.airborneTicks = 0;
+    this.peakFallSpeed = 0;
+    this.lastLandingIntensity = 0;
 
     const p = this.capturePose();
     Object.assign(this.prevPose, p);
@@ -227,6 +235,8 @@ export class ArcadeCarPhysics {
 
   step(input: CarInput, params: PhysicsParams): void {
     Object.assign(this.prevPose, this.currPose);
+    this.lastWallImpactSpeed = 0;
+    this.lastLandingIntensity = 0;
 
     this.world.gravity = { x: 0, y: -params.gravity, z: 0 };
 
@@ -288,7 +298,21 @@ export class ArcadeCarPhysics {
       }
     }
 
+    const wasGrounded = this.grounded;
     this.grounded = groundedCount > 0;
+    if (!this.grounded) {
+      this.airborneTicks++;
+      if (-this.linvel.y > this.peakFallSpeed) {
+        this.peakFallSpeed = -this.linvel.y;
+      }
+    } else {
+      if (!wasGrounded && this.airborneTicks >= 7 && this.peakFallSpeed >= 2.0) {
+        this.lastLandingIntensity = this.peakFallSpeed;
+      }
+      this.airborneTicks = 0;
+      this.peakFallSpeed = 0;
+    }
+
     if (this.grounded) {
       this.avgNormal.normalize();
       if (this.avgNormal.y < 0.35) {
@@ -497,6 +521,10 @@ export class ArcadeCarPhysics {
         vz -= wn.z * postNormalSpeed;
       }
 
+      if (!this.wasTouchingWall && preIntoWall > 2.2) {
+        this.lastWallImpactSpeed = preIntoWall;
+      }
+
       if (!this.wasTouchingWall && preIntoWall > 3.0) {
         // Crisp single-shot arcade bounce on initial hit while preserving tangential glide
         const bounceSpeed = Math.min(8.5, preIntoWall * params.wallRestitution);
@@ -581,6 +609,18 @@ export class ArcadeCarPhysics {
       steerAngle: a.steerAngle + (b.steerAngle - a.steerAngle) * alpha,
       wheelSpin: a.wheelSpin + (b.wheelSpin - a.wheelSpin) * alpha,
     };
+  }
+
+  consumeWallImpactSpeed(): number {
+    const s = this.lastWallImpactSpeed;
+    this.lastWallImpactSpeed = 0;
+    return s;
+  }
+
+  consumeLandingIntensity(): number {
+    const v = this.lastLandingIntensity;
+    this.lastLandingIntensity = 0;
+    return v;
   }
 
   getVelocity(out: THREE.Vector3): THREE.Vector3 {

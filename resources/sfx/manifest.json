@@ -1,0 +1,156 @@
+{
+  "flowId": "aGsBFi0W34m7smDbiOG5",
+  "modelId": "eleven_text_to_sound_v3",
+  "assets": {
+    "engine-idle": {
+      "file": "engine-idle.mp3",
+      "nodeId": "pAFrPiujfrvbnKFCP4qy",
+      "sessionId": "B0D3EzeHAGObfAGV7Goh",
+      "generationId": "mxpHQSkVn0fPjmqiQhda",
+      "durationSecs": 2.48,
+      "prompt": "Cute small go-kart toy race car engine idling steadily, light buzzy playful putter, steady low RPM purr, dry close-mic",
+      "bytes": 40541
+    },
+    "engine-rev": {
+      "file": "engine-rev.mp3",
+      "nodeId": "sp5dFhsyJ6X48G0uW33L",
+      "sessionId": "4FZrdPUM2nypG1eOzHoS",
+      "generationId": "abQbWDgOd61d3fo9jWpr",
+      "durationSecs": 2.48,
+      "prompt": "Steady constant-RPM miniature go-kart engine drone held at one fixed high pitch, uniform continuous buzzy two-stroke hum, completely flat unwavering pitch with no surges or gear shifts, seamless loop, dry close-mic",
+      "bytes": 40541
+    },
+    "skid-loop": {
+      "file": "skid-loop.mp3",
+      "nodeId": "dn5JoBsIiW3kIs4KUkJY",
+      "sessionId": "iRV6e7W8UWHUU6rJnzzP",
+      "generationId": "yGmOWuHXiGfgnOBj9JWy",
+      "durationSecs": 2,
+      "prompt": "Arcade toy car rubber tires drifting and skidding on smooth floor, playful bright chirpy tire squeal, steady loop, dry",
+      "bytes": 33017
+    },
+    "wall-bump": {
+      "file": "wall-bump.mp3",
+      "nodeId": "FmU947u8uA2fxxUd61xc",
+      "sessionId": "RO4QWc8wvnpHnPAPyMiI",
+      "generationId": "SAkwduVLjBKrdNp5sVPn",
+      "durationSecs": 0.48,
+      "prompt": "Cute bouncy arcade toy car bumping into a rubber barrier, punchy hollow plastic-and-rubber bonk thump, short single impact, dry",
+      "bytes": 8776,
+      "variants": [
+        {
+          "file": "wall-bump.mp3",
+          "sessionId": "RO4QWc8wvnpHnPAPyMiI",
+          "generationId": "SAkwduVLjBKrdNp5sVPn",
+          "durationSecs": 0.48,
+          "bytes": 8776
+        },
+        {
+          "file": "wall-bump-2.mp3",
+          "sessionId": "mEobltlynEydaemF6RP7",
+          "generationId": "DTLrLurXSs2in7pj2yc2",
+          "durationSecs": 0.48,
+          "bytes": 8776
+        },
+        {
+          "file": "wall-bump-3.mp3",
+          "sessionId": "UVJrj56tV1z7gPpjc2wh",
+          "generationId": "GF5VIywqYT73Q5TDthdw",
+          "durationSecs": 0.48,
+          "bytes": 8776
+        }
+      ]
+    },
+    "brake": {
+      "file": "brake.mp3",
+      "nodeId": "xgN2rgCWgqGI3eYeXKpz",
+      "sessionId": "Gavi3q8YVUTRrIH6xHr8",
+      "generationId": "omGxfh2om5hdMOAlJ0ST",
+      "durationSecs": 0.6,
+      "prompt": "Short snappy arcade toy car tire brake chirp, brief playful rubber squeak stopping quickly, clean single sound, dry",
+      "bytes": 10448,
+      "variants": [
+        {
+          "file": "brake.mp3",
+          "sessionId": "Gavi3q8YVUTRrIH6xHr8",
+          "generationId": "omGxfh2om5hdMOAlJ0ST",
+          "durationSecs": 0.6,
+          "bytes": 10448
+        },
+        {
+          "file": "brake-2.mp3",
+          "sessionId": "dIJXG1sRuo2at8bF5Svc",
+          "generationId": "bveZdY14yDZvSr636NZ5",
+          "durationSecs": 0.6,
+          "bytes": 10448
+        },
+        {
+          "file": "brake-3.mp3",
+          "sessionId": "YywCvfs9FXCjeXTWhaZa",
+          "generationId": "j35BMCdlZbXqPD22IDvU",
+          "durationSecs": 0.6,
+          "bytes": 10448
+        }
+      ]
+    },
+    "countdown-pip": {
+      "file": "countdown-pip.mp3",
+      "nodeId": "UxGsVQb3bDfotl4v7QYR",
+      "sessionId": "8SXbnRvigGdHuyxKLzTp",
+      "generationId": "TOXT1M5pRqgvRpuyqeqs",
+      "durationSecs": 0.48,
+      "prompt": "Cute retro arcade race countdown beep pip, bright warm synth tone, short crisp single blip, dry",
+      "bytes": 8776
+    },
+    "countdown-go": {
+      "file": "countdown-go.mp3",
+      "nodeId": "BNzX3JE8eKzXAIRQqPIx",
+      "sessionId": "44kizWi8J9MWBbkrQcJt",
+      "generationId": "0tFMaqdAxFX821X5s99Z",
+      "durationSecs": 0.8,
+      "prompt": "Cheerful upbeat arcade race start go chime, bright high-pitched dual-tone synth fanfare beep, crisp celebratory ding, dry",
+      "bytes": 13791
+    },
+    "horn": {
+      "file": "horn.mp3",
+      "nodeId": "4UT39fIPi3UVJZMKsKXY",
+      "sessionId": "V6vhe5MuVzztIYq3qzhJ",
+      "generationId": "gh3IXCdtEVgka2C1Bwkq",
+      "durationSecs": 0.48,
+      "prompt": "Cute miniature toy race car horn, cheerful bright single meep honk, playful compact arcade car horn, short crisp single toot, dry",
+      "bytes": 8776
+    },
+    "jump-land": {
+      "file": "jump-land.mp3",
+      "nodeId": "01jHwO2g0ud9o1mDBthC",
+      "sessionId": "4gL9j7qYBKPTcHOoUvaS",
+      "generationId": "lrK8aeiJFf212gqawAVq",
+      "durationSecs": 0.6,
+      "prompt": "Cute arcade toy race car landing after a jump, snappy suspension thud clunk with a brief playful rubber tire chirp squeal, short crisp single touchdown, dry",
+      "bytes": 10448,
+      "variants": [
+        {
+          "file": "jump-land.mp3",
+          "sessionId": "4gL9j7qYBKPTcHOoUvaS",
+          "generationId": "lrK8aeiJFf212gqawAVq",
+          "durationSecs": 0.6,
+          "bytes": 10448
+        },
+        {
+          "file": "jump-land-2.mp3",
+          "sessionId": "93Kui9rBW2Qsl2Q7oFYA",
+          "generationId": "j0aaeHtI2n2QwpwPmbSh",
+          "durationSecs": 0.6,
+          "bytes": 10448
+        },
+        {
+          "file": "jump-land-3.mp3",
+          "sessionId": "Y9256ZfDJmukeuQ23nTM",
+          "generationId": "jhmOS2bYCGJpfCIBgWYn",
+          "durationSecs": 0.6,
+          "bytes": 10448
+        }
+      ]
+    }
+  }
+}

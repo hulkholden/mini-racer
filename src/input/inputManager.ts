@@ -5,22 +5,41 @@ export class InputManager {
   private readonly onResetCb?: () => void;
   private readonly onToggleGhostsCb?: () => void;
   private readonly onToggleTuneCb?: () => void;
+  private readonly onHornCb?: () => void;
+  private readonly onToggleMuteCb?: () => void;
+  private readonly onStartCountdownCb?: () => void;
+  private readonly onAnyGestureCb?: () => void;
+  private gamepadHornWasPressed = false;
 
   constructor(callbacks?: {
     onReset?: () => void;
     onToggleGhosts?: () => void;
     onToggleTune?: () => void;
+    onHorn?: () => void;
+    onToggleMute?: () => void;
+    onStartCountdown?: () => void;
+    onAnyGesture?: () => void;
   }) {
     this.onResetCb = callbacks?.onReset;
     this.onToggleGhostsCb = callbacks?.onToggleGhosts;
     this.onToggleTuneCb = callbacks?.onToggleTune;
+    this.onHornCb = callbacks?.onHorn;
+    this.onToggleMuteCb = callbacks?.onToggleMute;
+    this.onStartCountdownCb = callbacks?.onStartCountdown;
+    this.onAnyGestureCb = callbacks?.onAnyGesture;
 
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('pointerdown', this.handlePointerDown);
     window.addEventListener('blur', this.handleBlur);
   }
 
+  private handlePointerDown = (): void => {
+    this.onAnyGestureCb?.();
+  };
+
   private handleKeyDown = (e: KeyboardEvent): void => {
+    this.onAnyGestureCb?.();
     const code = e.code;
     if (
       code === 'ArrowUp' ||
@@ -36,6 +55,9 @@ export class InputManager {
       if (code === 'KeyR') this.onResetCb?.();
       if (code === 'KeyG') this.onToggleGhostsCb?.();
       if (code === 'KeyT') this.onToggleTuneCb?.();
+      if (code === 'KeyH') this.onHornCb?.();
+      if (code === 'KeyM') this.onToggleMuteCb?.();
+      if (code === 'Enter') this.onStartCountdownCb?.();
     }
 
     this.keys.add(code);
@@ -71,6 +93,12 @@ export class InputManager {
       if (rt > 0.05 || pad.buttons[0]?.pressed) throttle = Math.max(throttle, rt || 1);
       if (lt > 0.05 || pad.buttons[1]?.pressed) brake = Math.max(brake, lt || 1);
       if (pad.buttons[2]?.pressed || pad.buttons[5]?.pressed) drift = true;
+      const hornPressed = Boolean(pad.buttons[3]?.pressed);
+      if (hornPressed && !this.gamepadHornWasPressed) {
+        this.onAnyGestureCb?.();
+        this.onHornCb?.();
+      }
+      this.gamepadHornWasPressed = hornPressed;
       break;
     }
 
@@ -80,6 +108,7 @@ export class InputManager {
   dispose(): void {
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('pointerdown', this.handlePointerDown);
     window.removeEventListener('blur', this.handleBlur);
   }
 }

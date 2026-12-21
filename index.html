@@ -37,6 +37,12 @@
             <span class="pill drift-pill" id="hud-drift" hidden>DRIFT</span>
           </div>
           <div class="action-row">
+            <button type="button" class="btn" id="btn-race-start" title="3-2-1-GO race countdown (Enter)">
+              3-2-1 Race
+            </button>
+            <button type="button" class="btn" id="btn-toggle-audio" title="Mute / unmute SFX (M)">
+              SFX: ON
+            </button>
             <button type="button" class="btn" id="btn-toggle-ghosts" title="Toggle ghost cars (G)">
               Ghosts: ON
             </button>
@@ -74,13 +80,17 @@
           <span><kbd>↑</kbd><kbd>↓</kbd> or <kbd>W</kbd><kbd>S</kbd> Gas / Brake</span>
           <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> Steer</span>
           <span><kbd>Space</kbd> Drift</span>
+          <span><kbd>H</kbd> Horn</span>
+          <span><kbd>Enter</kbd> 3-2-1</span>
           <span><kbd>R</kbd> Reset</span>
           <span><kbd>G</kbd> Ghosts</span>
+          <span><kbd>M</kbd> Mute</span>
           <span><kbd>T</kbd> Tune</span>
         </div>
       </footer>
     </div>
 
+    <div class="countdown-banner" id="countdown-banner" hidden>3</div>
     <div class="toast" id="toast" hidden></div>
 
     <script type="module" src="./src/main.ts"></script>

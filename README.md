@@ -20,8 +20,11 @@ Open `http://localhost:3000/`. Run `bun run build` to produce the standalone sta
 | Gas / Brake & Reverse | `↑` `↓` or `W` `S` |
 | Steer (car-relative) | `←` `→` or `A` `D` |
 | Drift | `Space` or `Shift` |
+| Horn | `H` |
+| 3-2-1-GO Race Start | `Enter` |
 | Reset to Start Line | `R` |
 | Toggle Ghost Cars | `G` |
+| Mute / Unmute SFX | `M` |
 | Toggle Live Tuning Panel | `T` |
 
 Gamepad left stick + triggers are also supported. Completing a full figure-8 lap saves that run as a ghost and replays all recorded laps simultaneously using fixed-tick (`60 Hz`) pose interpolation.
@@ -38,6 +41,10 @@ git push origin refs/tags/v0.1.0
 ```
 
 [Check the deployment](https://github.com/hulkholden/mini-racer/actions/workflows/pages.yml) for build logs and the live URL. The repository uses GitHub Actions as the Pages source, and the `github-pages` environment allows tags matching `v*`.
+
+## Sound effects bundle
+
+Source SFX clips live in `resources/sfx/` with provenance metadata in `resources/sfx/manifest.json`. Run `bun run build:sfx` (also invoked automatically by `bun run build`) to losslessly strip ID3 tags from the MP3s and pack all clips and variants into a single binary `public/assets/sfx-bundle.bin` loaded in one request.
 
 ## Regenerating the car model
 
