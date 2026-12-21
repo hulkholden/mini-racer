@@ -23,6 +23,27 @@ export interface CarTelemetry {
   rearWheelWorldPositions: [THREE.Vector3, THREE.Vector3];
 }
 
+export interface WheelRayDebug {
+  origin: THREE.Vector3;
+  end: THREE.Vector3;
+  hit: boolean;
+}
+
+export interface PhysicsDebugInfo {
+  wheelRays: [WheelRayDebug, WheelRayDebug, WheelRayDebug, WheelRayDebug];
+  groundedCount: number;
+  wallContactCount: number;
+  wallSlideTimer: number;
+  wallMinDist: number;
+  wallFlipped: boolean;
+  wallNormal: THREE.Vector3;
+  vel: THREE.Vector3;
+  driveImpulse: THREE.Vector3;
+  vFwd: number;
+  vLat: number;
+  angVelY: number;
+}
+
 const WHEEL_OFFSETS: ReadonlyArray<[number, number, number]> = [
   [-0.52, 0.02, -0.68], // FL
   [0.52, 0.02, -0.68], // FR
@@ -49,10 +70,25 @@ export class ArcadeCarPhysics {
   private forwardSpeed = 0;
   private lateralSpeed = 0;
   private wasTouchingWall = false;
+  private wallSlideTimer = 0;
+  private wallBounceCooldown = 0;
   private lastWallImpactSpeed = 0;
   private airborneTicks = 0;
   private peakFallSpeed = 0;
   private lastLandingIntensity = 0;
+  private dbgGroundedCount = 0;
+  private dbgWallContactCount = 0;
+  private dbgWallMinDist = 0;
+  private dbgWallFlipped = false;
+  private readonly activeWallNormal = new THREE.Vector3();
+  private readonly wallTangent = new THREE.Vector3();
+  private readonly dbgWallNormal = new THREE.Vector3();
+  private readonly dbgWheelRays: [WheelRayDebug, WheelRayDebug, WheelRayDebug, WheelRayDebug] = [
+    { origin: new THREE.Vector3(), end: new THREE.Vector3(), hit: false },
+    { origin: new THREE.Vector3(), end: new THREE.Vector3(), hit: false },
+    { origin: new THREE.Vector3(), end: new THREE.Vector3(), hit: false },
+    { origin: new THREE.Vector3(), end: new THREE.Vector3(), hit: false },
+  ];
 
   readonly prevPose: VehiclePose;
   readonly currPose: VehiclePose;
@@ -152,8 +188,10 @@ export class ArcadeCarPhysics {
     const carBody = world.createRigidBody(carDesc);
 
     // Centered at (0, 0, 0) so translation === center of mass.
-    // Total half-extents: X = 0.32 + 0.24 = 0.56m, Y = 0.06 + 0.24 = 0.30m, Z = 0.72 + 0.24 = 0.96m
-    const chassisDesc = RAPIER.ColliderDesc.roundCuboid(0.32, 0.06, 0.72, 0.24)
+    // Smooth corner-free circular bumper-car puck: horizontal radius = 0.62 + 0.14 = 0.76m,
+    // vertical half-height = 0.10 + 0.14 = 0.24m. Rotationally symmetric around Y so steering
+    // away from a wall can NEVER jam a front/rear corner into the barrier!
+    const chassisDesc = RAPIER.ColliderDesc.roundCylinder(0.1, 0.62, 0.14)
       .setMass(1.0)
       .setFriction(0.0)
       .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
@@ -184,6 +222,8 @@ export class ArcadeCarPhysics {
     this.forwardSpeed = 0;
     this.lateralSpeed = 0;
     this.wasTouchingWall = false;
+    this.wallSlideTimer = 0;
+    this.wallBounceCooldown = 0;
     this.lastWallImpactSpeed = 0;
     this.airborneTicks = 0;
     this.peakFallSpeed = 0;
@@ -199,10 +239,15 @@ export class ArcadeCarPhysics {
    * Writes the normalized horizontal inward normal (pointing AWAY from the wall into the road)
    * into `outNormal` and returns true if actively in contact.
    */
-  private sampleWallContactNormal(outNormal: THREE.Vector3): boolean {
+  private sampleWallContactNormal(
+    outNormal: THREE.Vector3,
+    recordDebug = false,
+  ): boolean {
     let nx = 0;
     let nz = 0;
     let count = 0;
+    let minDist = Infinity;
+    let lastFlipped = false;
 
     this.world.contactPair(this.carCollider, this.wallCollider, (manifold, flipped) => {
       const nContacts = manifold.numContacts();
@@ -210,9 +255,10 @@ export class ArcadeCarPhysics {
 
       let touching = false;
       for (let i = 0; i < nContacts; i++) {
-        if (manifold.contactDist(i) <= 0.05) {
+        const d = manifold.contactDist(i);
+        if (d < minDist) minDist = d;
+        if (d <= 0.05) {
           touching = true;
-          break;
         }
       }
       if (!touching) return;
@@ -223,13 +269,23 @@ export class ArcadeCarPhysics {
       const sign = flipped ? 1 : -1;
       nx += n.x * sign;
       nz += n.z * sign;
+      lastFlipped = flipped;
       count++;
     });
+
+    if (recordDebug) {
+      this.dbgWallContactCount = count;
+      this.dbgWallMinDist = Number.isFinite(minDist) ? minDist : 0;
+      this.dbgWallFlipped = lastFlipped;
+    }
 
     if (count === 0) return false;
     const len = Math.hypot(nx, nz);
     if (len < 1e-4) return false;
     outNormal.set(nx / len, 0, nz / len);
+    if (recordDebug) {
+      this.dbgWallNormal.copy(outNormal);
+    }
     return true;
   }
 
@@ -257,8 +313,26 @@ export class ArcadeCarPhysics {
 
     const mass = this.carBody.mass();
 
-    // Check active wall contact from previous tick so drive/steering never fight the wall
+    // Check active wall contact + smooth wall-slide hysteresis (prevents YES/NO flicker!)
     const touchingWallPre = this.sampleWallContactNormal(this.wallNormal);
+    if (this.wallBounceCooldown > 0) {
+      this.wallBounceCooldown = Math.max(0, this.wallBounceCooldown - FIXED_DT);
+    }
+    if (touchingWallPre) {
+      this.activeWallNormal.copy(this.wallNormal);
+      this.wallSlideTimer = 0.18;
+    } else if (this.wallSlideTimer > 0) {
+      this.wallSlideTimer = Math.max(0, this.wallSlideTimer - FIXED_DT);
+      // Exit wall-slide early as soon as the car is cleanly pulling away from the barrier
+      const noseAway =
+        this.localFwd.x * this.activeWallNormal.x + this.localFwd.z * this.activeWallNormal.z;
+      const velAway =
+        this.linvel.x * this.activeWallNormal.x + this.linvel.z * this.activeWallNormal.z;
+      if (noseAway > 0.28 && velAway > 1.5) {
+        this.wallSlideTimer = 0;
+      }
+    }
+    const inWallSlide = this.wallSlideTimer > 0;
 
     // 1. 4-corner raycast suspension — strictly filtered to GROUND ONLY (never hits walls!)
     // Aggregate suspension lift at center of mass + handle pitch/roll smoothly via angular velocity PD
@@ -289,14 +363,24 @@ export class ArcadeCarPhysics {
         this.groundOnlyFilter,
       );
 
+      const dbgRay = this.dbgWheelRays[i]!;
+      dbgRay.origin.copy(this.rayOrigin);
+
       if (hit && hit.timeOfImpact <= rayLength) {
         groundedCount++;
         this.avgNormal.x += hit.normal.x;
         this.avgNormal.y += hit.normal.y;
         this.avgNormal.z += hit.normal.z;
         totalCompression += Math.max(0, (rayLength - hit.timeOfImpact) / params.suspensionRest);
+        dbgRay.hit = true;
+        dbgRay.end.copy(this.rayOrigin).addScaledVector(this.rayDir, hit.timeOfImpact);
+      } else {
+        dbgRay.hit = false;
+        dbgRay.end.copy(this.rayOrigin).addScaledVector(this.rayDir, rayLength);
       }
     }
+
+    this.dbgGroundedCount = groundedCount;
 
     const wasGrounded = this.grounded;
     this.grounded = groundedCount > 0;
@@ -421,23 +505,78 @@ export class ArcadeCarPhysics {
 
       const fwdImpulse = accel * mass * FIXED_DT;
 
-      // Lateral grip (softened slightly while touching a wall so car glides freely along the barrier)
-      const baseGrip = input.drift ? params.driftGrip : params.lateralGrip;
-      const grip = touchingWallPre ? Math.min(baseGrip, 2.5) : baseGrip;
-      const maxLatCancel = Math.abs(vLat) / FIXED_DT;
-      const latDecel = Math.min(maxLatCancel, Math.abs(vLat) * grip);
-      const latImpulse = -Math.sign(vLat) * latDecel * mass * FIXED_DT;
+      // Determine wall orientation & whether player is steering away from the barrier
+      let noseDotWall = 1;
+      let awayYawSign = 0;
+      let steeringAway = false;
+      if (inWallSlide) {
+        const wn = this.activeWallNormal;
+        noseDotWall = this.localFwd.x * wn.x + this.localFwd.z * wn.z;
+        // Cross(localFwd, wn).y gives the yaw sign that turns the nose AWAY from the wall
+        awayYawSign = Math.sign(this.localFwd.z * wn.x - this.localFwd.x * wn.z);
+        if (awayYawSign === 0) {
+          awayYawSign = input.steer !== 0 ? Math.sign(input.steer) : 1;
+        }
+        steeringAway = input.steer * awayYawSign > 0.05;
+      }
 
-      this.driveImpulse
-        .copy(this.groundFwd)
-        .multiplyScalar(fwdImpulse)
-        .addScaledVector(this.groundRight, latImpulse);
+      if (inWallSlide && noseDotWall <= 0.05 && !steeringAway) {
+        const wn = this.activeWallNormal;
+        // Wall tangent aligned with car's forward heading (or travel direction if dead head-on)
+        let tx = -wn.z;
+        let tz = wn.x;
+        const fwdDotT = this.localFwd.x * tx + this.localFwd.z * tz;
+        if (Math.abs(fwdDotT) < 0.12) {
+          const velDotT = this.linvel.x * tx + this.linvel.z * tz;
+          const bias = input.steer !== 0 ? -input.steer : velDotT;
+          if (bias < 0) {
+            tx = -tx;
+            tz = -tz;
+          }
+        } else if (fwdDotT < 0) {
+          tx = -tx;
+          tz = -tz;
+        }
+        this.wallTangent.set(tx, 0, tz);
 
-      // Strip any component of drive/grip impulse pushing INTO the wall
-      if (touchingWallPre) {
-        const intoWall = this.driveImpulse.dot(this.wallNormal);
+        // Car is leaning into or scraping parallel to the wall: glide smoothly along wall tangent
+        this.driveImpulse.copy(this.groundFwd).multiplyScalar(fwdImpulse);
+        const intoWall = this.driveImpulse.dot(wn);
         if (intoWall < 0) {
-          this.driveImpulse.addScaledVector(this.wallNormal, -intoWall);
+          this.driveImpulse.addScaledVector(wn, -intoWall);
+        }
+        if (input.throttle > 0.05 && accel > 0) {
+          const curTangImpulse = this.driveImpulse.dot(this.wallTangent);
+          const minGlideImpulse = fwdImpulse * 0.78;
+          if (curTangImpulse < minGlideImpulse) {
+            this.driveImpulse.addScaledVector(
+              this.wallTangent,
+              minGlideImpulse - curTangImpulse,
+            );
+          }
+        }
+        const velIntoWall = this.linvel.dot(wn);
+        if (velIntoWall < 0) {
+          this.driveImpulse.addScaledVector(wn, -velIntoWall * mass);
+        }
+      } else {
+        // Normal open-track drive & lateral grip (also active immediately when steering away from a wall!)
+        const grip = input.drift ? params.driftGrip : params.lateralGrip;
+        const maxLatCancel = Math.abs(vLat) / FIXED_DT;
+        const latDecel = Math.min(maxLatCancel, Math.abs(vLat) * grip);
+        const latImpulse = -Math.sign(vLat) * latDecel * mass * FIXED_DT;
+
+        this.driveImpulse
+          .copy(this.groundFwd)
+          .multiplyScalar(fwdImpulse)
+          .addScaledVector(this.groundRight, latImpulse);
+
+        // Still prevent pushing deeper into the wall if momentarily angled inward while peeling away
+        if (inWallSlide) {
+          const intoWall = this.driveImpulse.dot(this.activeWallNormal);
+          if (intoWall < 0) {
+            this.driveImpulse.addScaledVector(this.activeWallNormal, -intoWall);
+          }
         }
       }
 
@@ -447,10 +586,24 @@ export class ArcadeCarPhysics {
       );
 
       // Snappy car-relative yaw steering
-      const absSpeed = Math.abs(vFwd);
-      const moveFactor = Math.min(1, absSpeed / 2.6);
-      const dirSign = vFwd >= -0.25 ? 1 : -1;
-      const speedNorm = Math.min(1, absSpeed / params.maxSpeed);
+      const totalHorizSpeed = Math.hypot(this.linvel.x, this.linvel.z);
+      const effectiveSpeed = Math.max(Math.abs(vFwd), totalHorizSpeed);
+      let moveFactor = Math.min(1, effectiveSpeed / 2.6);
+      if (inWallSlide && (steeringAway || input.throttle > 0.05 || input.brake > 0.05)) {
+        // Full steering authority against a barrier so peeling off is instant even from low speed
+        moveFactor = Math.max(moveFactor, 0.95);
+      }
+
+      const dirSign =
+        input.throttle > 0.05
+          ? 1
+          : input.brake > 0.05 && vFwd < 0.25
+            ? -1
+            : vFwd >= -0.35
+              ? 1
+              : -1;
+
+      const speedNorm = Math.min(1, effectiveSpeed / params.maxSpeed);
       const speedCurve = THREE.MathUtils.lerp(params.steerLowSpeedBoost, 0.84, speedNorm);
       const driftMult = input.drift ? params.driftSteerBoost : 1.0;
 
@@ -458,25 +611,23 @@ export class ArcadeCarPhysics {
         input.steer * params.steerRate * moveFactor * speedCurve * driftMult * dirSign;
 
       let yawBlend = Math.min(0.45, 16.0 * FIXED_DT);
-      if (touchingWallPre) {
-        const noseDotWall =
-          this.localFwd.x * this.wallNormal.x + this.localFwd.z * this.wallNormal.z;
-        // Cross(localFwd, wallNormal).y gives the yaw sign that turns the nose AWAY from the wall
-        const awayYawSign = Math.sign(
-          this.localFwd.z * this.wallNormal.x - this.localFwd.x * this.wallNormal.z,
-        );
-
-        if (noseDotWall < -0.04 && awayYawSign !== 0) {
-          // Don't let steering jam the nose deeper into the barrier
+      if (inWallSlide) {
+        if (steeringAway) {
+          // Give extra snappy turn-away response when actively steering off the barrier
+          targetYawRate *= 1.25;
+          yawBlend = Math.min(0.5, 18.0 * FIXED_DT);
+        } else if (noseDotWall < -0.04) {
           if (targetYawRate * awayYawSign < 0) {
             targetYawRate = 0;
           }
-          // Smoothly guide the nose parallel to the barrier when driving forward against it
-          if (input.throttle > 0.1 || vFwd > 1.2) {
-            targetYawRate += awayYawSign * Math.min(2.4, -noseDotWall * 3.4);
+          if (input.throttle > 0.05 || totalHorizSpeed > 1.5) {
+            const deflectRate = Math.min(3.4, 0.75 + -noseDotWall * 3.8);
+            if (Math.abs(targetYawRate) < deflectRate) {
+              targetYawRate = awayYawSign * deflectRate;
+            }
           }
+          yawBlend = Math.min(0.38, 12.0 * FIXED_DT);
         }
-        yawBlend = Math.min(0.32, 10.0 * FIXED_DT);
       }
 
       nextYawRate = yawRateCurrent + (targetYawRate - yawRateCurrent) * yawBlend;
@@ -503,9 +654,12 @@ export class ArcadeCarPhysics {
     // Step Rapier simulation by exact FIXED_DT
     this.world.step();
 
-    // 3. Clean post-step arcade wall bounce & anti-stick slide resolution
-    const touchingWallPost = this.sampleWallContactNormal(this.postWallNormal);
+    // 3. Clean post-step arcade wall bounce & non-flickering slide resolution
+    const touchingWallPost = this.sampleWallContactNormal(this.postWallNormal, true);
     if (touchingWallPost) {
+      this.activeWallNormal.copy(this.postWallNormal);
+      this.wallSlideTimer = 0.18;
+
       const postVel = this.carBody.linvel();
       let vx = postVel.x;
       const vy = postVel.y;
@@ -521,20 +675,21 @@ export class ArcadeCarPhysics {
         vz -= wn.z * postNormalSpeed;
       }
 
-      if (!this.wasTouchingWall && preIntoWall > 2.2) {
+      if (!this.wasTouchingWall && this.wallBounceCooldown <= 0 && preIntoWall > 2.2) {
         this.lastWallImpactSpeed = preIntoWall;
       }
 
-      if (!this.wasTouchingWall && preIntoWall > 3.0) {
-        // Crisp single-shot arcade bounce on initial hit while preserving tangential glide
-        const bounceSpeed = Math.min(8.5, preIntoWall * params.wallRestitution);
+      if (!this.wasTouchingWall && this.wallBounceCooldown <= 0 && preIntoWall > 3.5) {
+        // Crisp single-shot arcade bounce on initial hard hit (cooldown prevents double-bounce!)
+        this.wallBounceCooldown = 0.22;
+        const bounceSpeed = Math.min(7.5, preIntoWall * params.wallRestitution);
         const tangX = vx - wn.x * (vx * wn.x + vz * wn.z);
         const tangZ = vz - wn.z * (vx * wn.x + vz * wn.z);
-        vx = wn.x * bounceSpeed + tangX * 0.92;
-        vz = wn.z * bounceSpeed + tangZ * 0.92;
-      } else if (postNormalSpeed < 0.55) {
-        // Gentle separation cushion so the car never sticks or grinds against the wall
-        const sep = 0.55 - Math.max(0, postNormalSpeed);
+        vx = wn.x * bounceSpeed + tangX * 0.94;
+        vz = wn.z * bounceSpeed + tangZ * 0.94;
+      } else if (postNormalSpeed < 0.08) {
+        // Subtle 0.08 m/s release so hull glides flush along the wall without bouncing off & re-hitting
+        const sep = 0.08 - Math.max(0, postNormalSpeed);
         vx += wn.x * sep;
         vz += wn.z * sep;
       }
@@ -626,6 +781,25 @@ export class ArcadeCarPhysics {
   getVelocity(out: THREE.Vector3): THREE.Vector3 {
     const v = this.carBody.linvel();
     return out.set(v.x, v.y, v.z);
+  }
+
+  getDebugInfo(): PhysicsDebugInfo {
+    const lv = this.carBody.linvel();
+    const av = this.carBody.angvel();
+    return {
+      wheelRays: this.dbgWheelRays,
+      groundedCount: this.dbgGroundedCount,
+      wallContactCount: this.dbgWallContactCount,
+      wallSlideTimer: this.wallSlideTimer,
+      wallMinDist: this.dbgWallMinDist,
+      wallFlipped: this.dbgWallFlipped,
+      wallNormal: this.wallSlideTimer > 0 ? this.activeWallNormal : this.dbgWallNormal,
+      vel: new THREE.Vector3(lv.x, lv.y, lv.z),
+      driveImpulse: this.driveImpulse,
+      vFwd: this.forwardSpeed,
+      vLat: this.lateralSpeed,
+      angVelY: av.y,
+    };
   }
 
   getTelemetry(): CarTelemetry {

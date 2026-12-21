@@ -8,6 +8,7 @@ export class InputManager {
   private readonly onHornCb?: () => void;
   private readonly onToggleMuteCb?: () => void;
   private readonly onStartCountdownCb?: () => void;
+  private readonly onToggleDebugCb?: () => void;
   private readonly onAnyGestureCb?: () => void;
   private gamepadHornWasPressed = false;
 
@@ -18,6 +19,7 @@ export class InputManager {
     onHorn?: () => void;
     onToggleMute?: () => void;
     onStartCountdown?: () => void;
+    onToggleDebug?: () => void;
     onAnyGesture?: () => void;
   }) {
     this.onResetCb = callbacks?.onReset;
@@ -26,6 +28,7 @@ export class InputManager {
     this.onHornCb = callbacks?.onHorn;
     this.onToggleMuteCb = callbacks?.onToggleMute;
     this.onStartCountdownCb = callbacks?.onStartCountdown;
+    this.onToggleDebugCb = callbacks?.onToggleDebug;
     this.onAnyGestureCb = callbacks?.onAnyGesture;
 
     window.addEventListener('keydown', this.handleKeyDown);
@@ -57,6 +60,7 @@ export class InputManager {
       if (code === 'KeyT') this.onToggleTuneCb?.();
       if (code === 'KeyH') this.onHornCb?.();
       if (code === 'KeyM') this.onToggleMuteCb?.();
+      if (code === 'KeyP') this.onToggleDebugCb?.();
       if (code === 'Enter') this.onStartCountdownCb?.();
     }
 

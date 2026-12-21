@@ -15,6 +15,7 @@ import { InputManager } from './input/inputManager';
 import { formatLapTime, LapTracker } from './race/lapTracker';
 import { mountTunePanel } from './ui/tunePanel';
 import { AudioEngine } from './audio/audioEngine';
+import { PhysicsDebugOverlay } from './debug/physicsDebugOverlay';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -32,7 +33,9 @@ async function bootstrap(): Promise<void> {
   const btnToggleGhosts = document.getElementById('btn-toggle-ghosts')!;
   const btnReset = document.getElementById('btn-reset')!;
   const btnClearGhosts = document.getElementById('btn-clear-ghosts')!;
+  const btnToggleDebug = document.getElementById('btn-toggle-debug')!;
   const btnTune = document.getElementById('btn-tune')!;
+  const debugPanel = document.getElementById('debug-panel')!;
   const tunePanel = document.getElementById('tune-panel')!;
   const tuneControls = document.getElementById('tune-controls')!;
   const btnTuneReset = document.getElementById('btn-tune-reset')!;
@@ -106,6 +109,29 @@ async function bootstrap(): Promise<void> {
     track.spawn,
     physicsParams,
   );
+
+  // 3.5. Optional Rapier Physics Wireframe & Contact Debug Overlay (P key)
+  const physicsDebug = new PhysicsDebugOverlay(
+    debugPanel,
+    track.colliderData.wallVertices,
+    track.colliderData.wallIndices,
+  );
+  scene.add(physicsDebug.group);
+
+  // Helper to fade player car body slightly when Physics Debug is ON so the Rapier hull shows inside
+  const setCarDebugXray = (enabled: boolean): void => {
+    playerRig.root.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mat = (obj as THREE.Mesh).material;
+        if (mat && !Array.isArray(mat) && 'opacity' in mat) {
+          const m = mat as THREE.MeshStandardMaterial;
+          m.transparent = enabled;
+          m.opacity = enabled ? 0.38 : 1.0;
+          m.needsUpdate = true;
+        }
+      }
+    });
+  };
 
   // 4. Dynamic Overhead Camera
   const dynamicCamera = new DynamicOverheadCamera(
@@ -213,6 +239,12 @@ async function bootstrap(): Promise<void> {
     tunePanel.hidden = !tunePanel.hidden;
   };
 
+  const toggleDebug = (): void => {
+    const on = physicsDebug.toggle();
+    setCarDebugXray(on);
+    btnToggleDebug.textContent = `Debug: ${on ? 'ON' : 'OFF'}`;
+  };
+
   btnRaceStart.addEventListener('click', () => {
     startRaceCountdown();
     btnRaceStart.blur();
@@ -237,6 +269,10 @@ async function bootstrap(): Promise<void> {
     showToast('Cleared all saved ghosts', 1500);
     btnClearGhosts.blur();
   });
+  btnToggleDebug.addEventListener('click', () => {
+    toggleDebug();
+    btnToggleDebug.blur();
+  });
   btnTune.addEventListener('click', () => {
     toggleTune();
     btnTune.blur();
@@ -249,6 +285,7 @@ async function bootstrap(): Promise<void> {
     onHorn: () => audio.playHorn(),
     onToggleMute: toggleAudio,
     onStartCountdown: startRaceCountdown,
+    onToggleDebug: toggleDebug,
     onAnyGesture: () => audio.unlock(),
   });
 
@@ -404,6 +441,9 @@ async function bootstrap(): Promise<void> {
       drifting: telemetry.drifting,
       lateralSpeed: telemetry.lateralSpeed,
     });
+
+    // Update Rapier physics debug wireframe & contact gizmos when toggled on (P)
+    physicsDebug.update(physics, interpPos);
 
     // Update HUD
     hudTime.textContent = formatLapTime(lapElapsedSec);

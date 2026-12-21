@@ -25,6 +25,7 @@ Open `http://localhost:3000/`. Run `bun run build` to produce the standalone sta
 | Reset to Start Line | `R` |
 | Toggle Ghost Cars | `G` |
 | Mute / Unmute SFX | `M` |
+| Toggle Physics Debug Overlay | `P` |
 | Toggle Live Tuning Panel | `T` |
 
 Gamepad left stick + triggers are also supported. Completing a full figure-8 lap saves that run as a ghost and replays all recorded laps simultaneously using fixed-tick (`60 Hz`) pose interpolation.

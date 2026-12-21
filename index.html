@@ -52,12 +52,17 @@
             <button type="button" class="btn" id="btn-clear-ghosts" title="Clear saved ghosts">
               Clear Ghosts
             </button>
+            <button type="button" class="btn" id="btn-toggle-debug" title="Toggle Rapier physics wireframe overlay (P)">
+              Debug: OFF
+            </button>
             <button type="button" class="btn primary" id="btn-tune" title="Toggle physics & camera tuning (T)">
               Tune
             </button>
           </div>
         </div>
       </header>
+
+      <aside class="card debug-panel mono" id="debug-panel" hidden></aside>
 
       <aside class="card tune-panel" id="tune-panel" hidden>
         <div class="tune-header">
@@ -85,6 +90,7 @@
           <span><kbd>R</kbd> Reset</span>
           <span><kbd>G</kbd> Ghosts</span>
           <span><kbd>M</kbd> Mute</span>
+          <span><kbd>P</kbd> Physics</span>
           <span><kbd>T</kbd> Tune</span>
         </div>
       </footer>
