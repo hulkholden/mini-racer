@@ -3,13 +3,145 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mini Racer — Figure-8 Prototype</title>
+    <title>Mini Racer — Arcade Top-Down Racer</title>
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
   <body>
     <canvas id="game-canvas" aria-label="Mini Racer 3D Viewport"></canvas>
 
-    <div class="hud" id="hud">
+    <!-- Main Menu Overlay -->
+    <section class="menu-overlay menu-home" id="menu-home" aria-label="Main Menu">
+      <div class="menu-home-inner">
+        <div class="brand-lockup">
+          <span class="arcade-kicker">TOP-DOWN ARCADE RACER</span>
+          <h1 class="arcade-logo">MINI RACER</h1>
+          <div class="accent-bar"></div>
+        </div>
+
+        <div class="selection-summary">
+          <div class="summary-chip">
+            <span class="summary-label">CAR</span>
+            <span class="summary-value" id="home-selected-car">MICRO GT</span>
+          </div>
+          <div class="summary-chip">
+            <span class="summary-label">LEVEL</span>
+            <span class="summary-value" id="home-selected-level">FIGURE-8 TEST</span>
+          </div>
+        </div>
+
+        <nav class="menu-actions" aria-label="Main Menu Navigation">
+          <button type="button" class="arcade-btn primary" id="btn-home-race">
+            RACE!
+          </button>
+          <button type="button" class="arcade-btn" id="btn-home-car">
+            SELECT CAR
+          </button>
+          <button type="button" class="arcade-btn" id="btn-home-level">
+            SELECT LEVEL
+          </button>
+        </nav>
+
+        <div class="menu-footer-hint">
+          <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+          <span><kbd>Enter</kbd> Select</span>
+          <span><kbd>M</kbd> Mute SFX</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Car Select Overlay -->
+    <section class="menu-overlay menu-selector" id="menu-car-select" aria-label="Car Select" hidden>
+      <div class="selector-top">
+        <button type="button" class="arcade-btn small" id="btn-car-back">← MENU</button>
+        <span class="selector-badge">CAR SELECT</span>
+        <button type="button" class="arcade-btn small ghost" id="btn-car-honk" title="Honk horn (H)">
+          HONK (H)
+        </button>
+      </div>
+
+      <button
+        type="button"
+        class="edge-arrow left"
+        id="btn-car-prev"
+        aria-label="Previous car"
+      >
+        ‹
+      </button>
+      <button
+        type="button"
+        class="edge-arrow right"
+        id="btn-car-next"
+        aria-label="Next car"
+      >
+        ›
+      </button>
+
+      <div class="selector-bottom">
+        <div class="foreground-title">
+          <div class="title-meta">
+            <span class="index-pill mono" id="car-index">01 / 01</span>
+            <span class="subtitle-text" id="car-subtitle">BALANCED ARCADE COUPE</span>
+          </div>
+          <h2 class="arcade-display-name" id="car-name">MICRO GT</h2>
+          <div class="accent-bar" id="car-accent-bar"></div>
+        </div>
+
+        <div class="selector-cta">
+          <button type="button" class="arcade-btn" id="btn-car-to-level">LEVELS →</button>
+          <button type="button" class="arcade-btn primary" id="btn-car-confirm">RACE!</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Select Overlay -->
+    <section
+      class="menu-overlay menu-selector"
+      id="menu-level-select"
+      aria-label="Level Select"
+      hidden
+    >
+      <div class="selector-top">
+        <button type="button" class="arcade-btn small" id="btn-level-back">← MENU</button>
+        <span class="selector-badge">LEVEL SELECT</span>
+        <span class="best-pill mono" id="level-best-time">BEST: --:--.--</span>
+      </div>
+
+      <button
+        type="button"
+        class="edge-arrow left"
+        id="btn-level-prev"
+        aria-label="Previous level"
+      >
+        ‹
+      </button>
+      <button
+        type="button"
+        class="edge-arrow right"
+        id="btn-level-next"
+        aria-label="Next level"
+      >
+        ›
+      </button>
+
+      <div class="selector-bottom">
+        <div class="foreground-title">
+          <div class="title-meta">
+            <span class="index-pill mono" id="level-index">01 / 01</span>
+            <span class="subtitle-text" id="level-subtitle">CHECKERBOARD CROSSING · CENTER JUMP</span>
+          </div>
+          <h2 class="arcade-display-name" id="level-name">FIGURE-8 TEST</h2>
+          <div class="accent-bar" id="level-accent-bar"></div>
+        </div>
+
+        <div class="selector-cta">
+          <button type="button" class="arcade-btn" id="btn-level-to-car">← CARS</button>
+          <button type="button" class="arcade-btn primary" id="btn-level-confirm">RACE!</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- In-Race HUD -->
+    <div class="hud" id="hud" hidden>
       <header class="hud-top">
         <div class="card timing-card">
           <div class="metric-row">
@@ -37,6 +169,9 @@
             <span class="pill drift-pill" id="hud-drift" hidden>DRIFT</span>
           </div>
           <div class="action-row">
+            <button type="button" class="btn" id="btn-menu" title="Return to Main Menu (Esc)">
+              Menu
+            </button>
             <button type="button" class="btn" id="btn-race-start" title="3-2-1-GO race countdown (Enter)">
               3-2-1 Race
             </button>
@@ -92,6 +227,7 @@
           <span><kbd>M</kbd> Mute</span>
           <span><kbd>P</kbd> Physics</span>
           <span><kbd>T</kbd> Tune</span>
+          <span><kbd>Esc</kbd> Menu</span>
         </div>
       </footer>
     </div>

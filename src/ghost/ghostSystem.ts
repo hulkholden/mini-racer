@@ -8,8 +8,33 @@ import {
 } from '../types';
 import { createCarRig, type CarAssetTemplate, type CarVisualRig } from '../car/carModel';
 
-const STORAGE_KEY = 'mini-racer:ghosts:v1';
+const LEGACY_STORAGE_KEY = 'mini-racer:ghosts:v1';
+const STORAGE_KEY_PREFIX = 'mini-racer:ghosts:v1:';
 const MAX_SAVED_GHOSTS = 16;
+
+function storageKeyForLevel(levelId: string): string {
+  return `${STORAGE_KEY_PREFIX}${levelId}`;
+}
+
+export function peekBestLapForLevel(levelId: string): number | null {
+  try {
+    const raw =
+      localStorage.getItem(storageKeyForLevel(levelId)) ??
+      (levelId === 'figure-8-test' ? localStorage.getItem(LEGACY_STORAGE_KEY) : null);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SerializedGhostRecording[];
+    if (!Array.isArray(parsed) || parsed.length === 0) return null;
+    let best = Infinity;
+    for (const item of parsed) {
+      if (typeof item.lapTimeSec === 'number' && item.lapTimeSec < best) {
+        best = item.lapTimeSec;
+      }
+    }
+    return Number.isFinite(best) ? best : null;
+  } catch {
+    return null;
+  }
+}
 
 const GHOST_PALETTE = [
   0xffc847, // Gold (reserved / best lap highlight)
@@ -92,7 +117,8 @@ interface ActiveGhost {
 export class MultiGhostPlayer {
   readonly group = new THREE.Group();
   private readonly active: ActiveGhost[] = [];
-  private readonly template: CarAssetTemplate;
+  private template: CarAssetTemplate;
+  private levelId: string;
   private visible = true;
 
   // Scratch objects to keep render loop allocation-free even with dozens of ghosts
@@ -100,8 +126,24 @@ export class MultiGhostPlayer {
   private readonly q1 = new THREE.Quaternion();
   private readonly qOut = new THREE.Quaternion();
 
-  constructor(template: CarAssetTemplate) {
+  constructor(template: CarAssetTemplate, levelId = 'figure-8-test') {
     this.template = template;
+    this.levelId = levelId;
+  }
+
+  setTemplate(template: CarAssetTemplate): void {
+    this.template = template;
+  }
+
+  setLevelId(levelId: string): void {
+    this.levelId = levelId;
+  }
+
+  clearSceneOnly(): void {
+    for (const a of this.active) {
+      this.group.remove(a.rig.root);
+    }
+    this.active.length = 0;
   }
 
   get count(): number {
@@ -150,12 +192,12 @@ export class MultiGhostPlayer {
   }
 
   clearAll(): void {
-    for (const a of this.active) {
-      this.group.remove(a.rig.root);
-    }
-    this.active.length = 0;
+    this.clearSceneOnly();
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(storageKeyForLevel(this.levelId));
+      if (this.levelId === 'figure-8-test') {
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+      }
     } catch {
       // Ignore storage failures in private contexts
     }
@@ -216,15 +258,18 @@ export class MultiGhostPlayer {
         colorHex: r.colorHex,
         createdAt: r.createdAt,
       }));
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      localStorage.setItem(storageKeyForLevel(this.levelId), JSON.stringify(payload));
     } catch {
       // Ignore quota errors gracefully
     }
   }
 
   loadFromStorage(): number {
+    this.clearSceneOnly();
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw =
+        localStorage.getItem(storageKeyForLevel(this.levelId)) ??
+        (this.levelId === 'figure-8-test' ? localStorage.getItem(LEGACY_STORAGE_KEY) : null);
       if (!raw) return 0;
       const parsed = JSON.parse(raw) as SerializedGhostRecording[];
       if (!Array.isArray(parsed)) return 0;

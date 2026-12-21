@@ -39,6 +39,376 @@ body {
   height: 100%;
 }
 
+/* --- Arcade Main Menu, Car Select & Level Select Overlays --- */
+.menu-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.menu-home {
+  display: flex;
+  align-items: flex-end;
+  padding: clamp(24px, 5vw, 56px);
+  background: linear-gradient(
+    90deg,
+    rgba(14, 18, 26, 0.78) 0%,
+    rgba(14, 18, 26, 0.42) 45%,
+    rgba(14, 18, 26, 0.08) 100%
+  );
+}
+
+.menu-home-inner {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  max-width: 460px;
+}
+
+.brand-lockup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.arcade-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: var(--accent-gold);
+  text-transform: uppercase;
+}
+
+.arcade-logo {
+  font-family:
+    'Arial Black',
+    'Impact',
+    'Avenir Next Condensed',
+    system-ui,
+    sans-serif;
+  font-size: clamp(3rem, 7vw, 5.2rem);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.94;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-shadow:
+    0 5px 0 #b8251e,
+    0 12px 28px rgba(0, 0, 0, 0.65);
+}
+
+.accent-bar {
+  width: 120px;
+  height: 6px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-gold));
+  transform: skewX(-16deg);
+  border-radius: 2px;
+  box-shadow: 0 4px 14px rgba(255, 77, 66, 0.45);
+}
+
+.selection-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.summary-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(16, 19, 26, 0.78);
+  border: 1px solid var(--border-card);
+  backdrop-filter: blur(8px);
+}
+
+.summary-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+}
+
+.summary-value {
+  font-size: 13px;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  color: var(--text-main);
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 280px;
+}
+
+.arcade-btn {
+  appearance: none;
+  pointer-events: auto;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  background: rgba(16, 20, 30, 0.8);
+  color: #ffffff;
+  font-family:
+    'Arial Black',
+    'Avenir Next Condensed',
+    system-ui,
+    sans-serif;
+  font-size: 17px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 13px 22px;
+  border-radius: 10px;
+  transform: skewX(-8deg);
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.42);
+  transition:
+    transform 0.08s ease,
+    background 0.14s ease,
+    border-color 0.14s ease,
+    box-shadow 0.08s ease;
+}
+
+.arcade-btn:hover,
+.arcade-btn.is-selected {
+  background: rgba(34, 42, 60, 0.94);
+  border-color: var(--accent-gold);
+  transform: skewX(-8deg) translateX(6px) translateY(-1px);
+  box-shadow:
+    0 8px 0 rgba(0, 0, 0, 0.46),
+    0 0 18px rgba(255, 200, 71, 0.3);
+}
+
+.arcade-btn.is-selected::before {
+  content: '▸ ';
+  color: var(--accent-gold);
+}
+
+.arcade-btn:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 3px;
+}
+
+.arcade-btn:active {
+  transform: skewX(-8deg) translateY(2px);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.42);
+}
+
+.arcade-btn.primary {
+  background: linear-gradient(135deg, #ff5447 0%, #e02d24 100%);
+  border-color: #ffd166;
+  box-shadow:
+    0 6px 0 #8a1812,
+    0 10px 26px rgba(255, 77, 66, 0.45);
+}
+
+.arcade-btn.primary:hover,
+.arcade-btn.primary.is-selected {
+  background: linear-gradient(135deg, #ff695e 0%, #ed382e 100%);
+  border-color: #ffe394;
+  box-shadow:
+    0 8px 0 #8a1812,
+    0 14px 32px rgba(255, 77, 66, 0.58),
+    0 0 22px rgba(255, 200, 71, 0.4);
+}
+
+.arcade-btn.small {
+  font-size: 13px;
+  padding: 9px 16px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
+}
+
+.arcade-btn.ghost {
+  border-color: rgba(255, 200, 71, 0.5);
+  color: var(--accent-gold);
+}
+
+.menu-footer-hint {
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.menu-footer-hint kbd {
+  padding: 2px 6px;
+  margin-right: 4px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* --- Selector Screens (Car Select & Level Select) --- */
+.menu-selector {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(18px, 3vw, 32px);
+  background: linear-gradient(
+    180deg,
+    rgba(12, 16, 24, 0.48) 0%,
+    rgba(12, 16, 24, 0) 24%,
+    rgba(12, 16, 24, 0) 68%,
+    rgba(12, 16, 24, 0.78) 100%
+  );
+}
+
+.selector-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.selector-badge {
+  font-family:
+    'Arial Black',
+    'Avenir Next Condensed',
+    system-ui,
+    sans-serif;
+  font-size: 14px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.88);
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(16, 19, 26, 0.72);
+  border: 1px solid var(--border-card);
+  backdrop-filter: blur(8px);
+}
+
+.best-pill {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-gold);
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(16, 19, 26, 0.76);
+  border: 1px solid rgba(255, 200, 71, 0.4);
+  backdrop-filter: blur(8px);
+}
+
+.edge-arrow {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: auto;
+  width: 60px;
+  height: 88px;
+  display: grid;
+  place-items: center;
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
+  background: rgba(16, 20, 30, 0.68);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  border-radius: 14px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  transition:
+    transform 0.1s ease,
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.edge-arrow.left {
+  left: clamp(14px, 2.5vw, 32px);
+}
+
+.edge-arrow.right {
+  right: clamp(14px, 2.5vw, 32px);
+}
+
+.edge-arrow:hover {
+  background: rgba(255, 77, 66, 0.85);
+  border-color: var(--accent-gold);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.edge-arrow:active {
+  transform: translateY(-50%) scale(0.96);
+}
+
+.selector-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.foreground-title {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(680px, 72vw);
+}
+
+.title-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.index-pill {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(255, 200, 71, 0.22);
+  border: 1px solid rgba(255, 200, 71, 0.55);
+  color: var(--accent-gold);
+}
+
+.subtitle-text {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(244, 246, 251, 0.82);
+  text-transform: uppercase;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+.arcade-display-name {
+  font-family:
+    'Arial Black',
+    'Impact',
+    'Avenir Next Condensed',
+    system-ui,
+    sans-serif;
+  font-size: clamp(2.6rem, 6.2vw, 5rem);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.94;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: #ffffff;
+  text-shadow:
+    0 5px 0 rgba(0, 0, 0, 0.72),
+    0 14px 32px rgba(0, 0, 0, 0.65);
+}
+
+.selector-cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
 .hud {
   position: fixed;
   inset: 0;

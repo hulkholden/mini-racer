@@ -1,35 +1,13 @@
 import * as THREE from 'three';
+import type { BuiltTrack, CheckpointGate } from './trackTypes';
 
-export interface TrackSpawn {
-  position: THREE.Vector3;
-  headingYaw: number; // radians, 0 = -Z, +PI/2 = -X (standard Three.js Y-up yaw)
-}
-
-export interface CheckpointGate {
-  index: number;
-  center: THREE.Vector3;
-  forward: THREE.Vector3;
-  right: THREE.Vector3;
-  halfWidth: number;
-}
-
-export interface TrackColliderData {
-  groundVertices: Float32Array;
-  groundIndices: Uint32Array;
-  wallVertices: Float32Array;
-  wallIndices: Uint32Array;
-}
-
-export interface BuiltTrack {
-  group: THREE.Group;
-  colliderData: TrackColliderData;
-  spawn: TrackSpawn;
-  checkpoints: CheckpointGate[];
-  startGate: CheckpointGate;
-  sampleHeight: (x: number, z: number) => number;
-  distanceToRoad: (x: number, z: number) => number;
-  roadHalfWidth: number;
-}
+export type {
+  BuiltTrack,
+  CheckpointGate,
+  TrackColliderData,
+  TrackPreviewCameraConfig,
+  TrackSpawn,
+} from './trackTypes';
 
 // Parametric figure-8 (Gerono lemniscate)
 // x(t) = A * sin(t), z(t) = (B / 2) * sin(2t)
@@ -821,8 +799,30 @@ export function buildFigureEightTrack(): BuiltTrack {
     },
     checkpoints,
     startGate,
+    previewCamera: {
+      target: new THREE.Vector3(0, 1.0, 0),
+      radiusX: 72,
+      radiusZ: 54,
+      baseHeight: 36,
+      heightWave: 7,
+      orbitSpeed: 0.16,
+      fov: 44,
+    },
     sampleHeight: sampleTrackHeight,
     distanceToRoad: (x: number, z: number) => distanceToCenterline(x, z, centerline),
     roadHalfWidth: ROAD_HALF_WIDTH,
+    dispose: () => {
+      group.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          mesh.geometry.dispose();
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const m of mats) {
+            if ('map' in m && m.map) (m.map as THREE.Texture).dispose();
+            m.dispose();
+          }
+        }
+      });
+    },
   };
 }

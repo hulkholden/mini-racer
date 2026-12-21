@@ -6,19 +6,66 @@ import {
   type CameraParams,
   type PhysicsParams,
 } from './types';
-import { buildFigureEightTrack } from './track/figureEightTrack';
-import { createCarRig, loadCarAsset, SkidMarkSystem } from './car/carModel';
+import type { BuiltTrack } from './track/trackTypes';
+import { CAR_CATALOG, type CarDefinition } from './data/cars';
+import { LEVEL_CATALOG, type LevelDefinition } from './data/levels';
+import {
+  createCarRig,
+  loadCarAsset,
+  SkidMarkSystem,
+  type CarAssetTemplate,
+  type CarVisualRig,
+} from './car/carModel';
 import { ArcadeCarPhysics } from './physics/arcadeCarPhysics';
 import { DynamicOverheadCamera } from './camera/dynamicCamera';
-import { GhostRecorder, MultiGhostPlayer } from './ghost/ghostSystem';
+import { GhostRecorder, MultiGhostPlayer, peekBestLapForLevel } from './ghost/ghostSystem';
 import { InputManager } from './input/inputManager';
 import { formatLapTime, LapTracker } from './race/lapTracker';
 import { mountTunePanel } from './ui/tunePanel';
 import { AudioEngine } from './audio/audioEngine';
 import { PhysicsDebugOverlay } from './debug/physicsDebugOverlay';
+import { CarShowroom } from './menu/carShowroom';
+import { LevelPreviewCamera } from './menu/levelPreviewCamera';
+
+type AppScreen = 'home' | 'car-select' | 'level-select' | 'racing';
 
 async function bootstrap(): Promise<void> {
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+
+  // Menu DOM elements
+  const menuHomeEl = document.getElementById('menu-home')!;
+  const menuCarEl = document.getElementById('menu-car-select')!;
+  const menuLevelEl = document.getElementById('menu-level-select')!;
+  const homeSelectedCarEl = document.getElementById('home-selected-car')!;
+  const homeSelectedLevelEl = document.getElementById('home-selected-level')!;
+  const btnHomeRace = document.getElementById('btn-home-race')!;
+  const btnHomeCar = document.getElementById('btn-home-car')!;
+  const btnHomeLevel = document.getElementById('btn-home-level')!;
+
+  const btnCarBack = document.getElementById('btn-car-back')!;
+  const btnCarHonk = document.getElementById('btn-car-honk')!;
+  const btnCarPrev = document.getElementById('btn-car-prev')!;
+  const btnCarNext = document.getElementById('btn-car-next')!;
+  const btnCarToLevel = document.getElementById('btn-car-to-level')!;
+  const btnCarConfirm = document.getElementById('btn-car-confirm')!;
+  const carIndexEl = document.getElementById('car-index')!;
+  const carSubtitleEl = document.getElementById('car-subtitle')!;
+  const carNameEl = document.getElementById('car-name')!;
+  const carAccentBarEl = document.getElementById('car-accent-bar') as HTMLElement;
+
+  const btnLevelBack = document.getElementById('btn-level-back')!;
+  const btnLevelPrev = document.getElementById('btn-level-prev')!;
+  const btnLevelNext = document.getElementById('btn-level-next')!;
+  const btnLevelToCar = document.getElementById('btn-level-to-car')!;
+  const btnLevelConfirm = document.getElementById('btn-level-confirm')!;
+  const levelIndexEl = document.getElementById('level-index')!;
+  const levelSubtitleEl = document.getElementById('level-subtitle')!;
+  const levelNameEl = document.getElementById('level-name')!;
+  const levelBestTimeEl = document.getElementById('level-best-time')!;
+  const levelAccentBarEl = document.getElementById('level-accent-bar') as HTMLElement;
+
+  // Racing HUD DOM elements
+  const hudEl = document.getElementById('hud')!;
   const hudLap = document.getElementById('hud-lap')!;
   const hudTime = document.getElementById('hud-time')!;
   const hudBest = document.getElementById('hud-best')!;
@@ -28,6 +75,7 @@ async function bootstrap(): Promise<void> {
   const hudGhostCount = document.getElementById('hud-ghost-count')!;
   const hudAirborne = document.getElementById('hud-airborne')!;
   const hudDrift = document.getElementById('hud-drift')!;
+  const btnMenu = document.getElementById('btn-menu')!;
   const btnRaceStart = document.getElementById('btn-race-start')!;
   const btnToggleAudio = document.getElementById('btn-toggle-audio')!;
   const btnToggleGhosts = document.getElementById('btn-toggle-ghosts')!;
@@ -57,7 +105,7 @@ async function bootstrap(): Promise<void> {
   const cameraParams: CameraParams = { ...DEFAULT_CAMERA_PARAMS };
   mountTunePanel(tuneControls, btnTuneReset, physicsParams, cameraParams);
 
-  // 1. Three.js Renderer & Scene
+  // 1. Three.js Renderer & Track Scene
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -70,55 +118,93 @@ async function bootstrap(): Promise<void> {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#1c2633');
-  scene.fog = new THREE.Fog('#1c2633', 95, 195);
+  const trackScene = new THREE.Scene();
+  trackScene.background = new THREE.Color('#1c2633');
+  trackScene.fog = new THREE.Fog('#1c2633', 95, 220);
 
-  // Lighting: bright toy-tabletop overhead daylight + crisp directional shadow
   const hemiLight = new THREE.HemisphereLight('#f2f6ff', '#2b3d32', 0.92);
-  scene.add(hemiLight);
+  trackScene.add(hemiLight);
 
   const sunLight = new THREE.DirectionalLight('#fff8eb', 1.65);
   sunLight.position.set(28, 56, 26);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 140;
-  const d = 62;
+  sunLight.shadow.camera.far = 150;
+  const d = 64;
   sunLight.shadow.camera.left = -d;
   sunLight.shadow.camera.right = d;
   sunLight.shadow.camera.top = d;
   sunLight.shadow.camera.bottom = -d;
   sunLight.shadow.bias = -0.0005;
-  scene.add(sunLight);
+  trackScene.add(sunLight);
 
-  // 2. Build Figure-8 Track & Load Sculta Low-Poly Car GLB
-  const track = buildFigureEightTrack();
-  scene.add(track.group);
+  // 2. Cameras & Car Showroom Scene
+  const aspect = window.innerWidth / window.innerHeight;
+  const dynamicCamera = new DynamicOverheadCamera(aspect, cameraParams);
+  const levelPreviewCamera = new LevelPreviewCamera(aspect);
+  const carShowroom = new CarShowroom(aspect);
 
-  const carTemplate = await loadCarAsset('./assets/car.glb');
-  const playerRig = createCarRig(carTemplate, { ghost: false });
-  scene.add(playerRig.root);
+  // 3. Web Audio SFX Engine (preloads single ID3-stripped sfx-bundle.bin)
+  const audio = new AudioEngine();
+  void audio.preload('./assets/sfx-bundle.bin');
+  const updateAudioHud = (): void => {
+    btnToggleAudio.textContent = `SFX: ${audio.isMuted ? 'OFF' : 'ON'}`;
+  };
+  updateAudioHud();
+
+  // 4. Car Asset Cache & Active Selection State
+  let selectedCarIndex = 0;
+  let selectedLevelIndex = 0;
+  const carTemplateCache = new Map<string, CarAssetTemplate>();
+
+  const loadCarTemplateFor = async (car: CarDefinition): Promise<CarAssetTemplate> => {
+    const cached = carTemplateCache.get(car.id);
+    if (cached) return cached;
+    const loaded = await loadCarAsset(car.assetUrl);
+    carTemplateCache.set(car.id, loaded);
+    return loaded;
+  };
+
+  // Initial level & car setup
+  let activeLevelDef: LevelDefinition = LEVEL_CATALOG[selectedLevelIndex]!;
+  let activeCarDef: CarDefinition = CAR_CATALOG[selectedCarIndex]!;
+  let track: BuiltTrack = activeLevelDef.build();
+  trackScene.add(track.group);
+
+  let activeCarTemplate = await loadCarTemplateFor(activeCarDef);
+  carShowroom.setCar(activeCarTemplate);
+
+  let playerRig: CarVisualRig = createCarRig(activeCarTemplate, {
+    ghost: false,
+    rideHeightOffset: activeCarDef.rideHeightOffset,
+  });
+  trackScene.add(playerRig.root);
 
   const skidMarks = new SkidMarkSystem(700);
-  scene.add(skidMarks.mesh);
+  trackScene.add(skidMarks.mesh);
 
-  // 3. Rapier 3D Physics + Arcade Controller
-  const physics = await ArcadeCarPhysics.create(
-    track.colliderData,
-    track.spawn,
-    physicsParams,
-  );
-
-  // 3.5. Optional Rapier Physics Wireframe & Contact Debug Overlay (P key)
-  const physicsDebug = new PhysicsDebugOverlay(
+  let physics = await ArcadeCarPhysics.create(track.colliderData, track.spawn, physicsParams);
+  let physicsDebug = new PhysicsDebugOverlay(
     debugPanel,
     track.colliderData.wallVertices,
     track.colliderData.wallIndices,
   );
-  scene.add(physicsDebug.group);
+  trackScene.add(physicsDebug.group);
 
-  // Helper to fade player car body slightly when Physics Debug is ON so the Rapier hull shows inside
+  let lapTracker = new LapTracker(track.startGate, track.checkpoints);
+  const ghostRecorder = new GhostRecorder();
+  const ghostPlayer = new MultiGhostPlayer(activeCarTemplate, activeLevelDef.id);
+  trackScene.add(ghostPlayer.group);
+
+  let simTick = 0;
+  let ghostColorCursor = 1;
+  let skidTickCounter = 0;
+  let wasBraking = false;
+  let countdownLocked = false;
+  let countdownTimers: number[] = [];
+  let screen: AppScreen = 'home';
+
   const setCarDebugXray = (enabled: boolean): void => {
     playerRig.root.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -133,44 +219,23 @@ async function bootstrap(): Promise<void> {
     });
   };
 
-  // 4. Dynamic Overhead Camera
-  const dynamicCamera = new DynamicOverheadCamera(
-    window.innerWidth / window.innerHeight,
-    cameraParams,
-  );
-  dynamicCamera.snapTo(track.spawn.position, cameraParams);
-
-  // 4.5. Web Audio SFX Engine (preloads single ID3-stripped sfx-bundle.bin)
-  const audio = new AudioEngine();
-  void audio.preload('./assets/sfx-bundle.bin');
-  const updateAudioHud = (): void => {
-    btnToggleAudio.textContent = `SFX: ${audio.isMuted ? 'OFF' : 'ON'}`;
-  };
-  updateAudioHud();
-
-  // 5. Lap Tracker & Deterministic Multi-Ghost System
-  const lapTracker = new LapTracker(track.startGate, track.checkpoints);
-  const ghostRecorder = new GhostRecorder();
-  const ghostPlayer = new MultiGhostPlayer(carTemplate);
-  scene.add(ghostPlayer.group);
-
-  const loadedGhosts = ghostPlayer.loadFromStorage();
-  if (loadedGhosts > 0) {
-    lapTracker.setBestTime(ghostPlayer.getBestTime());
-    hudBest.textContent = formatLapTime(lapTracker.bestLapSec);
-  }
   const updateGhostHud = (): void => {
     hudGhostCount.textContent = `Ghosts: ${ghostPlayer.count}`;
     btnToggleGhosts.textContent = `Ghosts: ${ghostPlayer.isVisible ? 'ON' : 'OFF'}`;
   };
-  updateGhostHud();
 
-  let simTick = 0;
-  let ghostColorCursor = loadedGhosts + 1;
-  let skidTickCounter = 0;
-  let wasBraking = false;
-  let countdownLocked = false;
-  let countdownTimers: number[] = [];
+  const syncGhostsForActiveLevel = (): void => {
+    ghostPlayer.setLevelId(activeLevelDef.id);
+    ghostPlayer.setTemplate(activeCarTemplate);
+    const loaded = ghostPlayer.loadFromStorage();
+    ghostColorCursor = loaded + 1;
+    lapTracker.setBestTime(ghostPlayer.getBestTime());
+    hudBest.textContent = formatLapTime(lapTracker.bestLapSec);
+    hudLast.textContent = formatLapTime(null);
+    hudLap.textContent = '1';
+    updateGhostHud();
+  };
+  syncGhostsForActiveLevel();
 
   const clearCountdown = (): void => {
     for (const id of countdownTimers) window.clearTimeout(id);
@@ -188,6 +253,119 @@ async function bootstrap(): Promise<void> {
     dynamicCamera.snapTo(track.spawn.position, cameraParams);
     wasBraking = false;
     if (!silent) showToast('Reset to Start Line', 1200);
+  };
+
+  const applySelectedCar = async (car: CarDefinition): Promise<void> => {
+    activeCarDef = car;
+    activeCarTemplate = await loadCarTemplateFor(car);
+    carShowroom.setCar(activeCarTemplate);
+
+    // Apply car-specific physics overrides if provided
+    Object.assign(physicsParams, DEFAULT_PHYSICS_PARAMS, car.physicsOverrides ?? {});
+
+    // Rebuild player visual rig cleanly
+    trackScene.remove(playerRig.root);
+    playerRig = createCarRig(activeCarTemplate, {
+      ghost: false,
+      rideHeightOffset: car.rideHeightOffset,
+    });
+    trackScene.add(playerRig.root);
+    if (physicsDebug.isVisible) {
+      setCarDebugXray(true);
+    }
+    ghostPlayer.setTemplate(activeCarTemplate);
+  };
+
+  const applySelectedLevel = async (level: LevelDefinition): Promise<void> => {
+    if (level.id === activeLevelDef.id) return;
+    activeLevelDef = level;
+
+    // Dispose old track & rebuild Rapier world cleanly for the newly selected level
+    trackScene.remove(track.group);
+    track.dispose();
+    track = level.build();
+    trackScene.add(track.group);
+
+    skidMarks.clear();
+    const debugWasOn = physicsDebug.isVisible;
+    trackScene.remove(physicsDebug.group);
+
+    physics = await ArcadeCarPhysics.create(track.colliderData, track.spawn, physicsParams);
+    physicsDebug = new PhysicsDebugOverlay(
+      debugPanel,
+      track.colliderData.wallVertices,
+      track.colliderData.wallIndices,
+    );
+    physicsDebug.setVisible(debugWasOn);
+    trackScene.add(physicsDebug.group);
+
+    lapTracker = new LapTracker(track.startGate, track.checkpoints);
+    syncGhostsForActiveLevel();
+    resetCar(true);
+    levelPreviewCamera.resetAngle();
+  };
+
+  // --- Menu UI Sync Helpers ---
+  const formatIndex = (idx: number, total: number): string =>
+    `${String(idx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+
+  const renderMenuMetadata = (): void => {
+    const car = CAR_CATALOG[selectedCarIndex]!;
+    const level = LEVEL_CATALOG[selectedLevelIndex]!;
+
+    homeSelectedCarEl.textContent = car.name;
+    homeSelectedLevelEl.textContent = level.name;
+
+    carIndexEl.textContent = formatIndex(selectedCarIndex, CAR_CATALOG.length);
+    carSubtitleEl.textContent = car.subtitle;
+    carNameEl.textContent = car.name;
+    carAccentBarEl.style.background = `linear-gradient(90deg, ${car.accentColor}, #ffc847)`;
+
+    levelIndexEl.textContent = formatIndex(selectedLevelIndex, LEVEL_CATALOG.length);
+    levelSubtitleEl.textContent = level.subtitle;
+    levelNameEl.textContent = level.name;
+    levelAccentBarEl.style.background = `linear-gradient(90deg, ${level.accentColor}, #ffc847)`;
+    const best = peekBestLapForLevel(level.id);
+    levelBestTimeEl.textContent = `BEST: ${formatLapTime(best)}`;
+  };
+
+  const setScreen = (next: AppScreen): void => {
+    screen = next;
+    const isRacing = next === 'racing';
+
+    menuHomeEl.hidden = next !== 'home';
+    menuCarEl.hidden = next !== 'car-select';
+    menuLevelEl.hidden = next !== 'level-select';
+    hudEl.hidden = !isRacing;
+
+    if (!isRacing) {
+      clearCountdown();
+      tunePanel.hidden = true;
+      debugPanel.hidden = true;
+      playerRig.root.visible = false;
+      ghostPlayer.group.visible = false;
+    } else {
+      playerRig.root.visible = true;
+      ghostPlayer.group.visible = ghostPlayer.isVisible;
+      debugPanel.hidden = !physicsDebug.isVisible;
+    }
+
+    inputManager.setGameplayEnabled(isRacing);
+    audio.setDrivingLoopsActive(isRacing);
+    renderMenuMetadata();
+  };
+
+  const startRace = (): void => {
+    audio.unlock();
+    skidMarks.clear();
+    syncGhostsForActiveLevel();
+    resetCar(true);
+    setScreen('racing');
+    // Place car cleanly at start pose before first rendered frame
+    const p = physics.currPose;
+    playerRig.root.position.set(p.px, p.py, p.pz);
+    playerRig.root.quaternion.set(p.qx, p.qy, p.qz, p.qw);
+    dynamicCamera.snapTo(track.spawn.position, cameraParams);
   };
 
   const startRaceCountdown = (): void => {
@@ -224,6 +402,24 @@ async function bootstrap(): Promise<void> {
     );
   };
 
+  const cycleCar = (delta: number): void => {
+    audio.unlock();
+    selectedCarIndex = (selectedCarIndex + delta + CAR_CATALOG.length) % CAR_CATALOG.length;
+    audio.playCountdownPip(false);
+    void applySelectedCar(CAR_CATALOG[selectedCarIndex]!);
+    carShowroom.triggerPop();
+    renderMenuMetadata();
+  };
+
+  const cycleLevel = (delta: number): void => {
+    audio.unlock();
+    selectedLevelIndex =
+      (selectedLevelIndex + delta + LEVEL_CATALOG.length) % LEVEL_CATALOG.length;
+    audio.playCountdownPip(false);
+    void applySelectedLevel(LEVEL_CATALOG[selectedLevelIndex]!);
+    renderMenuMetadata();
+  };
+
   const toggleAudio = (): void => {
     audio.unlock();
     audio.toggleMute();
@@ -245,6 +441,63 @@ async function bootstrap(): Promise<void> {
     btnToggleDebug.textContent = `Debug: ${on ? 'ON' : 'OFF'}`;
   };
 
+  const homeMenuButtons = [btnHomeRace, btnHomeCar, btnHomeLevel];
+  let homeMenuIdx = 0;
+
+  const updateHomeMenuSelection = (idx: number): void => {
+    homeMenuIdx = (idx + homeMenuButtons.length) % homeMenuButtons.length;
+    homeMenuButtons.forEach((btn, i) => {
+      btn.classList.toggle('is-selected', i === homeMenuIdx);
+    });
+  };
+  homeMenuButtons.forEach((btn, i) => {
+    btn.addEventListener('pointerenter', () => updateHomeMenuSelection(i));
+    btn.addEventListener('focus', () => updateHomeMenuSelection(i));
+  });
+  updateHomeMenuSelection(0);
+
+  // Menu button bindings
+  btnHomeRace.addEventListener('click', () => {
+    startRace();
+    btnHomeRace.blur();
+  });
+  btnHomeCar.addEventListener('click', () => {
+    audio.unlock();
+    setScreen('car-select');
+    carShowroom.triggerPop();
+    btnHomeCar.blur();
+  });
+  btnHomeLevel.addEventListener('click', () => {
+    audio.unlock();
+    setScreen('level-select');
+    btnHomeLevel.blur();
+  });
+
+  btnCarBack.addEventListener('click', () => setScreen('home'));
+  btnCarPrev.addEventListener('click', () => cycleCar(-1));
+  btnCarNext.addEventListener('click', () => cycleCar(1));
+  btnCarToLevel.addEventListener('click', () => setScreen('level-select'));
+  btnCarConfirm.addEventListener('click', () => startRace());
+  btnCarHonk.addEventListener('click', () => {
+    audio.unlock();
+    audio.playHorn();
+    carShowroom.triggerPop();
+  });
+
+  btnLevelBack.addEventListener('click', () => setScreen('home'));
+  btnLevelPrev.addEventListener('click', () => cycleLevel(-1));
+  btnLevelNext.addEventListener('click', () => cycleLevel(1));
+  btnLevelToCar.addEventListener('click', () => {
+    setScreen('car-select');
+    carShowroom.triggerPop();
+  });
+  btnLevelConfirm.addEventListener('click', () => startRace());
+
+  // Racing HUD button bindings
+  btnMenu.addEventListener('click', () => {
+    setScreen('home');
+    btnMenu.blur();
+  });
   btnRaceStart.addEventListener('click', () => {
     startRaceCountdown();
     btnRaceStart.blur();
@@ -286,17 +539,86 @@ async function bootstrap(): Promise<void> {
     onToggleMute: toggleAudio,
     onStartCountdown: startRaceCountdown,
     onToggleDebug: toggleDebug,
+    onMenu: () => setScreen('home'),
     onAnyGesture: () => audio.unlock(),
   });
+
+  // Keyboard navigation while in menus (ignores key repeat so holding arrows never cycles endlessly)
+  const handleMenuKeyDown = (e: KeyboardEvent): void => {
+    if (screen === 'racing') return;
+
+    // Prevent browser scrolling on arrow/space even while a key is held down
+    if (
+      e.code === 'ArrowUp' ||
+      e.code === 'ArrowDown' ||
+      e.code === 'ArrowLeft' ||
+      e.code === 'ArrowRight' ||
+      e.code === 'Space' ||
+      e.code === 'Enter'
+    ) {
+      e.preventDefault();
+    }
+
+    if (e.repeat) return;
+
+    if (screen === 'home') {
+      if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        audio.unlock();
+        updateHomeMenuSelection(homeMenuIdx + 1);
+        audio.playOneShot('countdown-pip', { gainScale: 0.35, pitchScale: 1.12 });
+      } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+        audio.unlock();
+        updateHomeMenuSelection(homeMenuIdx - 1);
+        audio.playOneShot('countdown-pip', { gainScale: 0.35, pitchScale: 1.12 });
+      } else if (e.code === 'Enter' || e.code === 'Space') {
+        homeMenuButtons[homeMenuIdx]?.click();
+      }
+      return;
+    }
+    if (screen === 'car-select') {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        cycleCar(-1);
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        cycleCar(1);
+      } else if (e.code === 'KeyH') {
+        audio.unlock();
+        audio.playHorn();
+        carShowroom.triggerPop();
+      } else if (e.code === 'Enter') {
+        startRace();
+      } else if (e.code === 'Escape') {
+        setScreen('home');
+      }
+      return;
+    }
+    if (screen === 'level-select') {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+        cycleLevel(-1);
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+        cycleLevel(1);
+      } else if (e.code === 'Enter') {
+        startRace();
+      } else if (e.code === 'Escape') {
+        setScreen('home');
+      }
+    }
+  };
+  window.addEventListener('keydown', handleMenuKeyDown);
 
   window.addEventListener('resize', () => {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    const nextAspect = w / h;
     renderer.setSize(w, h);
-    dynamicCamera.resize(w / h);
+    dynamicCamera.resize(nextAspect);
+    levelPreviewCamera.resize(nextAspect);
+    carShowroom.resize(nextAspect);
   });
 
-  // 6. Fixed-Timestep Game Loop (60 Hz simulation + interpolated rendering)
+  // Boot onto the Main Menu!
+  setScreen('home');
+
+  // 6. Main Loop (renders Showroom, Sweeping Level Preview, or Active Race)
   let lastFrameMs = performance.now();
   let accumulator = 0;
 
@@ -306,28 +628,37 @@ async function bootstrap(): Promise<void> {
   const carForward = new THREE.Vector3();
   const tickPos = new THREE.Vector3();
 
-  // Start initial lap state cleanly
-  lapTracker.reset(simTick, track.spawn.position);
-
   const frame = (nowMs: number): void => {
     requestAnimationFrame(frame);
 
-    // Clamp delta to prevent spiral-of-death after tab switch or hiccups
     const frameDt = Math.min(0.1, Math.max(0, (nowMs - lastFrameMs) / 1000));
     lastFrameMs = nowMs;
-    accumulator += frameDt;
 
+    if (screen === 'car-select') {
+      accumulator = 0;
+      carShowroom.update(frameDt);
+      renderer.render(carShowroom.scene, carShowroom.camera);
+      return;
+    }
+
+    if (screen === 'home' || screen === 'level-select') {
+      accumulator = 0;
+      levelPreviewCamera.update(frameDt, track.previewCamera);
+      renderer.render(trackScene, levelPreviewCamera.camera);
+      return;
+    }
+
+    // --- Active Racing Simulation (Fixed 60 Hz timestep + interpolated render) ---
+    accumulator += frameDt;
     const input = inputManager.sample();
     const simInput = countdownLocked
       ? { throttle: 0, brake: 1, steer: input.steer, drift: false }
       : input;
 
-    // Fixed-tick physics & deterministic ghost recording
     while (accumulator >= FIXED_DT) {
       physics.step(simInput, physicsParams);
       simTick++;
 
-      // Trigger wall-bump & jump-landing SFX on fresh impacts
       const wallImpact = physics.consumeWallImpactSpeed();
       if (wallImpact > 0) {
         audio.playWallBump(wallImpact);
@@ -343,12 +674,10 @@ async function bootstrap(): Promise<void> {
       const completed = lapTracker.update(simTick, tickPos);
 
       if (!wasStarted && lapTracker.lapStarted) {
-        // Just crossed Start/Finish for the first time — begin recording tick 0
         ghostRecorder.reset();
         ghostRecorder.recordTick(physics.currPose);
       } else if (lapTracker.lapStarted) {
         if (completed) {
-          // Finalize completed lap as a new ghost and start recording next lap immediately
           ghostRecorder.recordTick(physics.currPose);
           const rec = ghostRecorder.finalize(
             completed.lapNumber,
@@ -375,9 +704,7 @@ async function bootstrap(): Promise<void> {
         }
       }
 
-      // Drop continuous rear-tire skidmarks aligned along the tire travel vector when drifting
       const telem = physics.getTelemetry();
-      // Play brake chirp on rising edge of hard braking
       if (telem.braking && !wasBraking && telem.grounded && telem.speed > 5.5) {
         audio.playBrake();
       }
@@ -386,8 +713,6 @@ async function bootstrap(): Promise<void> {
       if (telem.drifting && telem.grounded && telem.speed > 2.5) {
         skidTickCounter++;
         const v = physics.getVelocity(carVel);
-        // PlaneGeometry(0.24, 0.72) rotated -PI/2 around X runs along local Z;
-        // rotating around +Y by atan2(vx, vz) aligns local Z directly along (vx, vz).
         const travelYaw = Math.atan2(v.x, v.z);
         const stepLenScale = Math.max(0.5, (telem.speed * FIXED_DT) / 0.55);
         for (const wp of telem.rearWheelWorldPositions) {
@@ -399,14 +724,12 @@ async function bootstrap(): Promise<void> {
       accumulator -= FIXED_DT;
     }
 
-    // Interpolate player car smoothly between prevPose and currPose
     const alpha = accumulator / FIXED_DT;
     const anim = physics.getInterpolatedPose(alpha, interpPos, interpQuat);
     playerRig.root.position.copy(interpPos);
     playerRig.root.quaternion.copy(interpQuat);
     playerRig.setWheelAnimation(anim.steerAngle, anim.wheelSpin);
 
-    // Subtle visual body lean when drifting/cornering for extra arcade juice
     const telemetry = physics.getTelemetry();
     const targetRoll = THREE.MathUtils.clamp(-telemetry.lateralSpeed * 0.015, -0.14, 0.14);
     const targetPitch = THREE.MathUtils.clamp(
@@ -416,11 +739,9 @@ async function bootstrap(): Promise<void> {
     );
     playerRig.setVisualPitchRoll(targetPitch, targetRoll);
 
-    // Update all ghosts deterministically using exact simulation lap time
     const lapElapsedSec = lapTracker.getLapElapsedSec(simTick, alpha);
     ghostPlayer.update(lapElapsedSec);
 
-    // Update dynamic overhead camera (look-ahead + speed-responsive zoom)
     physics.getVelocity(carVel);
     carForward.set(0, 0, -1).applyQuaternion(interpQuat).normalize();
     dynamicCamera.update(
@@ -432,8 +753,6 @@ async function bootstrap(): Promise<void> {
       cameraParams,
     );
 
-    // Update continuous engine idle/rev crossfade & drift skid audio
-    // (Allow revving the engine in place during 3-2-1 countdown!)
     audio.updateCarLoops(frameDt, {
       speedRatio: telemetry.speed / Math.max(1, physicsParams.maxSpeed),
       throttle: input.throttle,
@@ -442,10 +761,8 @@ async function bootstrap(): Promise<void> {
       lateralSpeed: telemetry.lateralSpeed,
     });
 
-    // Update Rapier physics debug wireframe & contact gizmos when toggled on (P)
     physicsDebug.update(physics, interpPos);
 
-    // Update HUD
     hudTime.textContent = formatLapTime(lapElapsedSec);
     const kmh = Math.round(telemetry.speed * 3.6);
     hudSpeed.textContent = String(kmh);
@@ -453,16 +770,16 @@ async function bootstrap(): Promise<void> {
     hudAirborne.hidden = telemetry.grounded || interpPos.y < 0.7;
     hudDrift.hidden = !telemetry.drifting;
 
-    renderer.render(scene, dynamicCamera.camera);
+    renderer.render(trackScene, dynamicCamera.camera);
   };
 
   requestAnimationFrame(frame);
 
-  // Clean up on HMR reload if Bun hot-reloads
   window.addEventListener('beforeunload', () => {
     clearCountdown();
     audio.dispose();
     inputManager.dispose();
+    window.removeEventListener('keydown', handleMenuKeyDown);
   });
 }
 

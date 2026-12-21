@@ -42,6 +42,7 @@ export class AudioEngine {
 
   private decodeStarted = false;
   private loopsStarted = false;
+  private drivingLoopsActive = false;
   private muted: boolean;
 
   // Continuous engine + drift nodes
@@ -196,9 +197,31 @@ export class AudioEngine {
     }
   }
 
+  setDrivingLoopsActive(active: boolean): void {
+    this.drivingLoopsActive = active;
+    if (!active && this.ctx && this.idleGain && this.revGain) {
+      const now = this.ctx.currentTime;
+      this.idleGain.gain.setTargetAtTime(0.0001, now, 0.05);
+      this.revGain.gain.setTargetAtTime(0.0001, now, 0.05);
+      if (this.skidGain) {
+        this.skidGain.gain.setTargetAtTime(0.0001, now, 0.04);
+      }
+      this.smoothRpm = 0;
+    }
+  }
+
   /** Updates continuous engine RPM crossfade and drift tire squeal every render frame. */
   updateCarLoops(dt: number, state: CarAudioFrame): void {
-    if (!this.loopsStarted || !this.ctx || !this.idleGain || !this.revGain || !this.idleSrc || !this.revSrc || !this.engineFilter) {
+    if (
+      !this.drivingLoopsActive ||
+      !this.loopsStarted ||
+      !this.ctx ||
+      !this.idleGain ||
+      !this.revGain ||
+      !this.idleSrc ||
+      !this.revSrc ||
+      !this.engineFilter
+    ) {
       return;
     }
 

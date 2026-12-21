@@ -27,6 +27,7 @@ Open `http://localhost:3000/`. Run `bun run build` to produce the standalone sta
 | Mute / Unmute SFX | `M` |
 | Toggle Physics Debug Overlay | `P` |
 | Toggle Live Tuning Panel | `T` |
+| Return to Main Menu | `Esc` |
 
 Gamepad left stick + triggers are also supported. Completing a full figure-8 lap saves that run as a ghost and replays all recorded laps simultaneously using fixed-tick (`60 Hz`) pose interpolation.
 
@@ -42,6 +43,11 @@ git push origin refs/tags/v0.1.0
 ```
 
 [Check the deployment](https://github.com/hulkholden/mini-racer/actions/workflows/pages.yml) for build logs and the live URL. The repository uses GitHub Actions as the Pages source, and the `github-pages` environment allows tags matching `v*`.
+
+## Adding cars and levels
+
+- **New cars:** Export a `.glb` into `public/assets/` and append an entry to `CAR_CATALOG` in `src/data/cars.ts`.
+- **New levels:** Build a track returning `BuiltTrack` (`src/track/trackTypes.ts`) and append an entry to `LEVEL_CATALOG` in `src/data/levels.ts`. Level Select preview, Rapier colliders, and per-level ghost persistence wire up automatically.
 
 ## Sound effects bundle
 
