@@ -1,0 +1,48 @@
+# Mini Racer
+
+An arcadey overhead 3D racer in the style of Micro Machines, built with Three.js, Rapier 3D, and Bun.
+
+Play the live build at [hulkholden.github.io/mini-racer](https://hulkholden.github.io/mini-racer/).
+
+## Running locally
+
+```sh
+bun install --frozen-lockfile
+bun run dev
+```
+
+Open `http://localhost:3000/`. Run `bun run build` to produce the standalone static bundle in `dist/` (uses relative asset paths so it works under a subdirectory as well as site root).
+
+## Controls
+
+| Action | Keys |
+| --- | --- |
+| Gas / Brake & Reverse | `↑` `↓` or `W` `S` |
+| Steer (car-relative) | `←` `→` or `A` `D` |
+| Drift | `Space` or `Shift` |
+| Reset to Start Line | `R` |
+| Toggle Ghost Cars | `G` |
+| Toggle Live Tuning Panel | `T` |
+
+Gamepad left stick + triggers are also supported. Completing a full figure-8 lap saves that run as a ghost and replays all recorded laps simultaneously using fixed-tick (`60 Hz`) pose interpolation.
+
+## Publishing to GitHub Pages
+
+The [Pages workflow](.github/workflows/pages.yml) publishes the live site whenever you push a tag matching `v*`. It builds the tagged commit with the Bun version in `package.json` and the frozen lockfile, typechecks, and uploads only `dist/`. Branch pushes and tag deletions skip deployment.
+
+To publish a release, bump the version in `package.json`, commit, tag, and push the tag:
+
+```sh
+git tag -a v0.1.0 -m "Release v0.1.0"
+git push origin refs/tags/v0.1.0
+```
+
+[Check the deployment](https://github.com/hulkholden/mini-racer/actions/workflows/pages.yml) for build logs and the live URL. The repository uses GitHub Actions as the Pages source, and the `github-pages` environment allows tags matching `v*`.
+
+## Regenerating the car model
+
+The low-poly car in `public/assets/car.glb` is generated from `models/car.sculta` using [Sculta](https://github.com/wrong-nebula/sculta):
+
+```sh
+sculta eval --strict --scene --out public/assets/car.glb models/car.sculta
+```

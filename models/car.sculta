@@ -1,0 +1,98 @@
+# Low-poly Micro Machines-style arcade racer
+# Z-up, +Y is front, -Y is rear, +X is right. Length ~2.3m, Width ~1.28m, Height ~0.92m.
+# Export with: sculta eval --strict --scene --out public/assets/car.glb models/car.sculta
+
+wr = 0.25
+ww = 0.22
+wx = 0.57
+wy_f = 0.68
+wy_r = -0.66
+wz = wr
+
+_arch = cyl(wr + 0.07, ww + 0.12, segs=16, axis=x)
+_arches = [
+  _arch | move(-wx - 0.01, wy_f, wz),
+  _arch | move( wx + 0.01, wy_f, wz),
+  _arch | move(-wx - 0.01, wy_r, wz),
+  _arch | move( wx + 0.01, wy_r, wz),
+]
+
+_lower = box(1.18, 2.24, 0.36, z0=0.18) | bevel(vertical, 0.10, segs=2) | bevel(top_rim, 0.05, segs=1)
+_hood_slope = box(1.06, 0.86, 0.14) | rot(-5, 0, 0) | move(0, 0.58, 0.53) | bevel(vertical, 0.08, segs=1)
+_rear_deck = box(1.10, 0.70, 0.18, z0=0.46) | move(0, -0.72, 0) | bevel(vertical, 0.08, segs=1)
+
+body = _lower
+  | add(_hood_slope)
+  | add(_rear_deck)
+  | cut(_arches)
+  | mat("car_paint", color=(0.90, 0.15, 0.14), metallic=0.15, roughness=0.28)
+  | flat()
+
+_s_hood = box(0.11, 0.82, 0.03) | rot(-5, 0, 0)
+_s_rear = box(0.11, 0.62, 0.03)
+stripes = [
+  _s_hood | move(-0.13, 0.58, 0.605),
+  _s_hood | move( 0.13, 0.58, 0.605),
+  _s_rear | move(-0.13, -0.73, 0.645),
+  _s_rear | move( 0.13, -0.73, 0.645),
+] | mat("racing_stripe", color=(0.97, 0.97, 0.98), metallic=0.05, roughness=0.35) | flat()
+
+_cabin_outer = loft([
+  (0.52, [(-0.46, -0.56), (0.46, -0.56), (0.44, 0.36), (-0.44, 0.36)]),
+  (0.88, [(-0.36, -0.44), (0.36, -0.44), (0.35, 0.10), (-0.35, 0.10)]),
+], segs=16)
+
+windows = _cabin_outer
+  | mat("tinted_glass", color=(0.10, 0.14, 0.22), metallic=0.25, roughness=0.15)
+  | flat()
+
+roof = box(0.76, 0.58, 0.07, z0=0.84) | move(0, -0.17, 0) | bevel(vertical, 0.06, segs=1)
+  | mat("car_paint_roof", color=(0.90, 0.15, 0.14), metallic=0.15, roughness=0.28)
+  | flat()
+
+roof_stripes = [
+  box(0.11, 0.54, 0.03, z0=0.90) | move(-0.13, -0.17, 0),
+  box(0.11, 0.54, 0.03, z0=0.90) | move( 0.13, -0.17, 0),
+] | mat("racing_stripe_roof", color=(0.97, 0.97, 0.98), metallic=0.05, roughness=0.35) | flat()
+
+bumpers = [
+  box(1.20, 0.14, 0.16, z0=0.14) | move(0,  1.12, 0) | bevel(vertical, 0.04, segs=1),
+  box(1.20, 0.14, 0.18, z0=0.14) | move(0, -1.12, 0) | bevel(vertical, 0.04, segs=1),
+  box(0.88, 1.94, 0.12, z0=0.12),
+] | mat("trim_dark", color=(0.14, 0.15, 0.18), metallic=0.1, roughness=0.65) | flat()
+
+_strut_l = box(0.06, 0.14, 0.22, z0=0.62) | move(-0.34, -0.96, 0)
+_strut_r = box(0.06, 0.14, 0.22, z0=0.62) | move( 0.34, -0.96, 0)
+_wing = box(1.18, 0.26, 0.06) | rot(10, 0, 0) | move(0, -0.97, 0.84)
+_end_l = box(0.05, 0.30, 0.17, z0=0.76) | move(-0.58, -0.97, 0)
+_end_r = box(0.05, 0.30, 0.17, z0=0.76) | move( 0.58, -0.97, 0)
+spoiler = _wing
+  | add(_strut_l)
+  | add(_strut_r)
+  | add(_end_l)
+  | add(_end_r)
+  | mat("spoiler_dark", color=(0.12, 0.13, 0.16), metallic=0.2, roughness=0.45)
+  | flat()
+
+headlights = [
+  box(0.24, 0.08, 0.12, z0=0.34) | move(-0.36, 1.11, 0),
+  box(0.24, 0.08, 0.12, z0=0.34) | move( 0.36, 1.11, 0),
+] | mat("headlight", color=(1.0, 0.96, 0.80), emissive=(1.0, 0.95, 0.75), emissive_strength=1.5, roughness=0.2) | flat()
+
+taillights = [
+  box(0.28, 0.08, 0.11, z0=0.38) | move(-0.35, -1.11, 0),
+  box(0.28, 0.08, 0.11, z0=0.38) | move( 0.35, -1.11, 0),
+] | mat("taillight", color=(1.0, 0.12, 0.10), emissive=(1.0, 0.10, 0.08), emissive_strength=1.4, roughness=0.25) | flat()
+
+def make_tire() = cyl(wr, ww, segs=14, axis=x)
+def make_rim() = cyl(wr * 0.56, ww + 0.03, segs=8, axis=x)
+
+wheel_fl = make_tire() | move(-wx, wy_f, wz) | mat("tire_fl", color=(0.13, 0.13, 0.15), roughness=0.82) | flat()
+wheel_fr = make_tire() | move( wx, wy_f, wz) | mat("tire_fr", color=(0.13, 0.13, 0.15), roughness=0.82) | flat()
+wheel_rl = make_tire() | move(-wx, wy_r, wz) | mat("tire_rl", color=(0.13, 0.13, 0.15), roughness=0.82) | flat()
+wheel_rr = make_tire() | move( wx, wy_r, wz) | mat("tire_rr", color=(0.13, 0.13, 0.15), roughness=0.82) | flat()
+
+rim_fl = make_rim() | move(-wx, wy_f, wz) | mat("rim_fl", color=(0.82, 0.85, 0.90), metallic=0.8, roughness=0.25) | flat()
+rim_fr = make_rim() | move( wx, wy_f, wz) | mat("rim_fr", color=(0.82, 0.85, 0.90), metallic=0.8, roughness=0.25) | flat()
+rim_rl = make_rim() | move(-wx, wy_r, wz) | mat("rim_rl", color=(0.82, 0.85, 0.90), metallic=0.8, roughness=0.25) | flat()
+rim_rr = make_rim() | move( wx, wy_r, wz) | mat("rim_rr", color=(0.82, 0.85, 0.90), metallic=0.8, roughness=0.25) | flat()

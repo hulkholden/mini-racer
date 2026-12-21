@@ -1,0 +1,85 @@
+import type { CarInput } from '../types';
+
+export class InputManager {
+  private readonly keys = new Set<string>();
+  private readonly onResetCb?: () => void;
+  private readonly onToggleGhostsCb?: () => void;
+  private readonly onToggleTuneCb?: () => void;
+
+  constructor(callbacks?: {
+    onReset?: () => void;
+    onToggleGhosts?: () => void;
+    onToggleTune?: () => void;
+  }) {
+    this.onResetCb = callbacks?.onReset;
+    this.onToggleGhostsCb = callbacks?.onToggleGhosts;
+    this.onToggleTuneCb = callbacks?.onToggleTune;
+
+    window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
+    window.addEventListener('blur', this.handleBlur);
+  }
+
+  private handleKeyDown = (e: KeyboardEvent): void => {
+    const code = e.code;
+    if (
+      code === 'ArrowUp' ||
+      code === 'ArrowDown' ||
+      code === 'ArrowLeft' ||
+      code === 'ArrowRight' ||
+      code === 'Space'
+    ) {
+      e.preventDefault();
+    }
+
+    if (!e.repeat) {
+      if (code === 'KeyR') this.onResetCb?.();
+      if (code === 'KeyG') this.onToggleGhostsCb?.();
+      if (code === 'KeyT') this.onToggleTuneCb?.();
+    }
+
+    this.keys.add(code);
+  };
+
+  private handleKeyUp = (e: KeyboardEvent): void => {
+    this.keys.delete(e.code);
+  };
+
+  private handleBlur = (): void => {
+    this.keys.clear();
+  };
+
+  sample(): CarInput {
+    let throttle = this.keys.has('ArrowUp') || this.keys.has('KeyW') ? 1 : 0;
+    let brake = this.keys.has('ArrowDown') || this.keys.has('KeyS') ? 1 : 0;
+    let steer = 0;
+    if (this.keys.has('ArrowLeft') || this.keys.has('KeyA')) steer += 1;
+    if (this.keys.has('ArrowRight') || this.keys.has('KeyD')) steer -= 1;
+    let drift =
+      this.keys.has('Space') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+
+    // Optional gamepad support (left stick steers, RT/A gas, LT/B brake, X/RB drift)
+    const pads = navigator.getGamepads?.() ?? [];
+    for (const pad of pads) {
+      if (!pad || !pad.connected) continue;
+      const axisX = pad.axes[0] ?? 0;
+      if (Math.abs(axisX) > 0.12) {
+        steer = Math.max(-1, Math.min(1, steer - axisX));
+      }
+      const rt = pad.buttons[7]?.value ?? 0;
+      const lt = pad.buttons[6]?.value ?? 0;
+      if (rt > 0.05 || pad.buttons[0]?.pressed) throttle = Math.max(throttle, rt || 1);
+      if (lt > 0.05 || pad.buttons[1]?.pressed) brake = Math.max(brake, lt || 1);
+      if (pad.buttons[2]?.pressed || pad.buttons[5]?.pressed) drift = true;
+      break;
+    }
+
+    return { throttle, brake, steer, drift };
+  }
+
+  dispose(): void {
+    window.removeEventListener('keydown', this.handleKeyDown);
+    window.removeEventListener('keyup', this.handleKeyUp);
+    window.removeEventListener('blur', this.handleBlur);
+  }
+}

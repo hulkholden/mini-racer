@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mini Racer — Figure-8 Prototype</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="Mini Racer 3D Viewport"></canvas>
+
+    <div class="hud" id="hud">
+      <header class="hud-top">
+        <div class="card timing-card">
+          <div class="metric-row">
+            <span class="label">LAP</span>
+            <span class="value" id="hud-lap">1</span>
+          </div>
+          <div class="metric-row">
+            <span class="label">TIME</span>
+            <span class="value mono" id="hud-time">00:00.00</span>
+          </div>
+          <div class="metric-row">
+            <span class="label">BEST</span>
+            <span class="value mono accent" id="hud-best">--:--.--</span>
+          </div>
+          <div class="metric-row">
+            <span class="label">LAST</span>
+            <span class="value mono muted" id="hud-last">--:--.--</span>
+          </div>
+        </div>
+
+        <div class="card status-card">
+          <div class="badge-row">
+            <span class="pill" id="hud-ghost-count">Ghosts: 0</span>
+            <span class="pill status-pill" id="hud-airborne" hidden>AIR!</span>
+            <span class="pill drift-pill" id="hud-drift" hidden>DRIFT</span>
+          </div>
+          <div class="action-row">
+            <button type="button" class="btn" id="btn-toggle-ghosts" title="Toggle ghost cars (G)">
+              Ghosts: ON
+            </button>
+            <button type="button" class="btn" id="btn-reset" title="Reset car to start (R)">
+              Reset
+            </button>
+            <button type="button" class="btn" id="btn-clear-ghosts" title="Clear saved ghosts">
+              Clear Ghosts
+            </button>
+            <button type="button" class="btn primary" id="btn-tune" title="Toggle physics & camera tuning (T)">
+              Tune
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <aside class="card tune-panel" id="tune-panel" hidden>
+        <div class="tune-header">
+          <h2>Physics &amp; Camera Tuning</h2>
+          <button type="button" class="btn small" id="btn-tune-reset">Defaults</button>
+        </div>
+        <div class="tune-grid" id="tune-controls"></div>
+      </aside>
+
+      <footer class="hud-bottom">
+        <div class="card speed-card">
+          <div class="speed-number mono" id="hud-speed">0</div>
+          <div class="speed-unit">KM/H</div>
+          <div class="speed-bar-track">
+            <div class="speed-bar-fill" id="hud-speed-bar"></div>
+          </div>
+        </div>
+
+        <div class="card controls-card">
+          <span><kbd>↑</kbd><kbd>↓</kbd> or <kbd>W</kbd><kbd>S</kbd> Gas / Brake</span>
+          <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> Steer</span>
+          <span><kbd>Space</kbd> Drift</span>
+          <span><kbd>R</kbd> Reset</span>
+          <span><kbd>G</kbd> Ghosts</span>
+          <span><kbd>T</kbd> Tune</span>
+        </div>
+      </footer>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
