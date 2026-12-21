@@ -1,0 +1,101 @@
+# Low-poly Micro Machines Ambulance ("Rescue Van")
+# Export with: sculta eval --strict --scene --out public/assets/ambulance.glb models/ambulance.sculta
+
+wr = 0.25
+ww = 0.22
+wx = 0.58
+wy_f = 0.68
+wy_r = -0.66
+wz = wr
+
+_arch = cyl(wr + 0.07, ww + 0.12, segs=16, axis=x)
+_arches = [
+  _arch | move(-wx - 0.01, wy_f, wz),
+  _arch | move( wx + 0.01, wy_f, wz),
+  _arch | move(-wx - 0.01, wy_r, wz),
+  _arch | move( wx + 0.01, wy_r, wz),
+]
+
+_cab_base = box(1.16, 0.86, 0.44, z0=0.20) | move(0, 0.70, 0) | bevel(vertical, 0.08, segs=2) | bevel(top_rim, 0.04, segs=1)
+_med_box = box(1.22, 1.48, 0.98, z0=0.20) | move(0, -0.38, 0) | bevel(vertical, 0.07, segs=2) | bevel(top_rim, 0.06, segs=1)
+
+body = _med_box
+  | add(_cab_base)
+  | cut(_arches)
+  | mat("amb_white", color=(0.96, 0.97, 0.99), metallic=0.06, roughness=0.28)
+  | flat()
+
+windshield = loft([
+  (0.60, [(-0.50, 0.30), (0.50, 0.30), (0.48, 0.90), (-0.48, 0.90)]),
+  (1.02, [(-0.46, 0.30), (0.46, 0.30), (0.44, 0.62), (-0.44, 0.62)]),
+], segs=16)
+  | mat("amb_glass", color=(0.10, 0.15, 0.24), metallic=0.25, roughness=0.14)
+  | flat()
+
+cab_roof = box(0.96, 0.42, 0.08, z0=0.98) | move(0, 0.44, 0) | bevel(vertical, 0.05, segs=1)
+  | mat("amb_cab_roof", color=(0.96, 0.97, 0.99), metallic=0.06, roughness=0.28)
+  | flat()
+
+_stripe_l = box(0.03, 1.42, 0.14, z0=0.50) | move(-0.61, -0.38, 0)
+_stripe_r = box(0.03, 1.42, 0.14, z0=0.50) | move( 0.61, -0.38, 0)
+_stripe_b = box(1.16, 0.03, 0.14, z0=0.50) | move(0, -1.12, 0)
+_stripe_f = box(1.12, 0.03, 0.11, z0=0.46) | move(0, 1.13, 0)
+
+_cross_roof_a = box(0.56, 0.18, 0.03, z0=1.175) | move(0, -0.44, 0)
+_cross_roof_b = box(0.18, 0.56, 0.03, z0=1.175) | move(0, -0.44, 0)
+
+_cross_l_a = box(0.03, 0.42, 0.13, z0=0.80) | move(-0.61, -0.42, 0)
+_cross_l_b = box(0.03, 0.13, 0.42, z0=0.655) | move(-0.61, -0.42, 0)
+_cross_r_a = box(0.03, 0.42, 0.13, z0=0.80) | move( 0.61, -0.42, 0)
+_cross_r_b = box(0.03, 0.13, 0.42, z0=0.655) | move( 0.61, -0.42, 0)
+
+red_markings = [
+  _stripe_l, _stripe_r, _stripe_b, _stripe_f,
+  _cross_roof_a, _cross_roof_b,
+  _cross_l_a, _cross_l_b, _cross_r_a, _cross_r_b,
+] | mat("amb_red", color=(0.92, 0.12, 0.14), metallic=0.08, roughness=0.30) | flat()
+
+rear_windows = [
+  box(0.36, 0.04, 0.28, z0=0.76) | move(-0.26, -1.12, 0),
+  box(0.36, 0.04, 0.28, z0=0.76) | move( 0.26, -1.12, 0),
+] | mat("amb_rear_glass", color=(0.10, 0.15, 0.24), metallic=0.25, roughness=0.14) | flat()
+
+lights_red = [
+  box(0.30, 0.14, 0.10, z0=1.18) | move(-0.28, 0.24, 0) | bevel(vertical, 0.03, segs=1),
+  box(0.30, 0.14, 0.10, z0=1.18) | move( 0.28, 0.24, 0) | bevel(vertical, 0.03, segs=1),
+  box(0.16, 0.14, 0.09, z0=1.18) | move(-0.42, -1.00, 0),
+  box(0.16, 0.14, 0.09, z0=1.18) | move( 0.42, -1.00, 0),
+] | mat("amb_siren_red", color=(1.0, 0.12, 0.14), emissive=(1.0, 0.10, 0.12), emissive_strength=2.2, roughness=0.2) | flat()
+
+light_center = box(0.22, 0.13, 0.09, z0=1.18) | move(0, 0.24, 0)
+  | mat("amb_siren_white", color=(0.98, 0.99, 1.0), emissive=(0.96, 0.98, 1.0), emissive_strength=1.5, roughness=0.2)
+  | flat()
+
+bumpers = [
+  box(1.22, 0.14, 0.15, z0=0.15) | move(0,  1.15, 0) | bevel(vertical, 0.04, segs=1),
+  box(1.26, 0.14, 0.16, z0=0.15) | move(0, -1.14, 0) | bevel(vertical, 0.04, segs=1),
+  box(0.90, 1.98, 0.12, z0=0.14),
+] | mat("amb_trim", color=(0.16, 0.17, 0.21), metallic=0.15, roughness=0.6) | flat()
+
+headlights = [
+  box(0.22, 0.08, 0.12, z0=0.33) | move(-0.37, 1.13, 0),
+  box(0.22, 0.08, 0.12, z0=0.33) | move( 0.37, 1.13, 0),
+] | mat("amb_headlight", color=(1.0, 0.97, 0.82), emissive=(1.0, 0.96, 0.80), emissive_strength=1.5, roughness=0.2) | flat()
+
+taillights = [
+  box(0.14, 0.08, 0.22, z0=0.36) | move(-0.48, -1.12, 0),
+  box(0.14, 0.08, 0.22, z0=0.36) | move( 0.48, -1.12, 0),
+] | mat("amb_taillight", color=(1.0, 0.12, 0.10), emissive=(1.0, 0.10, 0.08), emissive_strength=1.4, roughness=0.25) | flat()
+
+def make_tire() = cyl(wr, ww, segs=14, axis=x)
+def make_rim() = cyl(wr * 0.56, ww + 0.03, segs=8, axis=x)
+
+wheel_fl = make_tire() | move(-wx, wy_f, wz) | mat("tire_fl", color=(0.13, 0.13, 0.15), roughness=0.82) | flat()
+wheel_fr = make_tire() | move( wx, wy_f, wz) | mat("tire_fr", color=(0.13, 0.13, 0.15), roughness=0.82) | flat()
+wheel_rl = make_tire() | move(-wx, wy_r, wz) | mat("tire_rl", color=(0.13, 0.13, 0.15), roughness=0.82) | flat()
+wheel_rr = make_tire() | move( wx, wy_r, wz) | mat("tire_rr", color=(0.13, 0.13, 0.15), roughness=0.82) | flat()
+
+rim_fl = make_rim() | move(-wx, wy_f, wz) | mat("rim_fl", color=(0.86, 0.89, 0.93), metallic=0.8, roughness=0.24) | flat()
+rim_fr = make_rim() | move( wx, wy_f, wz) | mat("rim_fr", color=(0.86, 0.89, 0.93), metallic=0.8, roughness=0.24) | flat()
+rim_rl = make_rim() | move(-wx, wy_r, wz) | mat("rim_rl", color=(0.86, 0.89, 0.93), metallic=0.8, roughness=0.24) | flat()
+rim_rr = make_rim() | move( wx, wy_r, wz) | mat("rim_rr", color=(0.86, 0.89, 0.93), metallic=0.8, roughness=0.24) | flat()

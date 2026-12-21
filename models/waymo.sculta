@@ -1,0 +1,141 @@
+# Low-poly Micro Machines Waymo Robo-Taxi (5th-Gen Autonomous EV Crossover)
+# Export with: sculta eval --strict --scene --out public/assets/waymo.glb models/waymo.sculta
+# Z-up, +Y front, -Y rear, +X right. Tires touch z=0. Length ~2.34m, Width ~1.34m, Height ~1.32m.
+
+wr = 0.25
+ww = 0.22
+wx = 0.58
+wy_f = 0.70
+wy_r = -0.68
+wz = wr
+
+_arch = cyl(wr + 0.07, ww + 0.12, segs=16, axis=x)
+_arches = [
+  _arch | move(-wx - 0.01, wy_f, wz),
+  _arch | move( wx + 0.01, wy_f, wz),
+  _arch | move(-wx - 0.01, wy_r, wz),
+  _arch | move( wx + 0.01, wy_r, wz),
+]
+
+# Sleek glossy pearl-white crossover SUV lower body
+body_white = box(1.22, 2.24, 0.43, z0=0.19) | bevel(vertical, 0.11, segs=2) | bevel(top_rim, 0.05, segs=1)
+  | cut(_arches)
+  | mat("waymo_white", color=(0.95, 0.96, 0.98), metallic=0.08, roughness=0.26)
+  | flat()
+
+# Tinted panoramic fastback greenhouse
+windows = loft([
+  (0.59, [(-0.52, -0.86), (0.52, -0.86), (0.51, 0.52), (-0.51, 0.52)]),
+  (0.95, [(-0.42, -0.58), (0.42, -0.58), (0.41, 0.18), (-0.41, 0.18)]),
+], segs=16)
+  | mat("waymo_glass", color=(0.08, 0.11, 0.17), metallic=0.28, roughness=0.12)
+  | flat()
+
+# White roof canopy + subtle rear spoiler lip
+roof_white = [
+  box(0.86, 0.78, 0.06, z0=0.92) | move(0, -0.20, 0) | bevel(vertical, 0.08, segs=2),
+  box(0.84, 0.12, 0.05, z0=0.925) | move(0, -0.60, 0) | bevel(vertical, 0.03, segs=1),
+] | mat("waymo_roof", color=(0.95, 0.96, 0.98), metallic=0.08, roughness=0.26) | flat()
+
+# Dark panoramic glass roof panel
+roof_glass = box(0.68, 0.56, 0.03, z0=0.96) | move(0, -0.20, 0) | bevel(vertical, 0.05, segs=1)
+  | mat("waymo_panoramic", color=(0.07, 0.10, 0.15), metallic=0.30, roughness=0.12)
+  | flat()
+
+# SIGNATURE WAYMO ROOF SENSOR DOME ("The Waymo Hat")
+dy = -0.14
+dome_cowl = loft([
+  (0.97, [(-0.29, -0.34), (0.29, -0.34), (0.26, 0.30), (-0.26, 0.30)]),
+  (1.10, [(-0.22, -0.25), (0.22, -0.25), (0.20, 0.22), (-0.20, 0.22)]),
+], segs=12)
+  | move(0, dy, 0)
+  | mat("dome_white", color=(0.96, 0.97, 0.99), metallic=0.08, roughness=0.25)
+  | flat()
+
+# Glowing Waymo teal-green status halo around sensor dome base
+waymo_halo = cyl(0.205, 0.035, segs=16, z0=1.095) | move(0, dy, 0)
+  | mat("waymo_teal_glow", color=(0.0, 0.91, 0.62), emissive=(0.0, 0.90, 0.62), emissive_strength=1.4, roughness=0.2)
+  | flat()
+
+# Glossy jet-black 360-degree spinning lidar crown
+lidar_drum = cyl(0.185, 0.15, segs=16, z0=1.12) | move(0, dy, 0)
+  | mat("lidar_black", color=(0.06, 0.07, 0.09), metallic=0.45, roughness=0.14)
+  | flat()
+
+# Iconic white dome cap on top of the spinning lidar cylinder
+lidar_cap = cone(0.185, 0.12, 0.055, segs=16, z0=1.265) | move(0, dy, 0)
+  | mat("lidar_cap_white", color=(0.96, 0.97, 0.99), metallic=0.08, roughness=0.25)
+  | flat()
+
+# Glossy black perimeter camera lenses around roof dome + front/rear bumper radar domes
+perimeter_sensors = [
+  box(0.24, 0.06, 0.07, z0=1.01) | move(0, dy + 0.25, 0),
+  box(0.22, 0.06, 0.07, z0=1.01) | move(0, dy - 0.28, 0),
+  box(0.06, 0.24, 0.07, z0=1.01) | move(-0.24, dy - 0.02, 0),
+  box(0.06, 0.24, 0.07, z0=1.01) | move( 0.24, dy - 0.02, 0),
+  # Iconic front nose perimeter lidar pod
+  cyl(0.095, 0.12, segs=12, axis=y) | move(0, 1.13, 0.40),
+  # Rear bumper center radar pod
+  cyl(0.075, 0.09, segs=12, axis=y) | move(0, -1.13, 0.37),
+  # Rear quarter side radar pods cleanly behind rear wheel arches
+  box(0.05, 0.14, 0.08, z0=0.44) | move(-0.61, -0.94, 0),
+  box(0.05, 0.14, 0.08, z0=0.44) | move( 0.61, -0.94, 0),
+] | mat("sensor_gloss_black", color=(0.06, 0.07, 0.09), metallic=0.45, roughness=0.14) | flat()
+
+# Iconic side-fender / wing-mirror white sensor pods + black optical lenses
+fender_pods_white = [
+  box(0.14, 0.24, 0.12, z0=0.55) | move(-0.63, 0.42, 0) | bevel(vertical, 0.04, segs=1),
+  box(0.14, 0.24, 0.12, z0=0.55) | move( 0.63, 0.42, 0) | bevel(vertical, 0.04, segs=1),
+  # White aerodynamic eyebrow above front nose lidar
+  box(0.22, 0.10, 0.05, z0=0.48) | move(0, 1.13, 0) | bevel(vertical, 0.03, segs=1),
+] | mat("pod_white", color=(0.95, 0.96, 0.98), metallic=0.08, roughness=0.26) | flat()
+
+fender_pods_lens = [
+  cyl(0.055, 0.08, segs=10, axis=x) | move(-0.69, 0.44, 0.61),
+  cyl(0.055, 0.08, segs=10, axis=x) | move( 0.69, 0.44, 0.61),
+  box(0.08, 0.06, 0.08, z0=0.57) | move(-0.64, 0.54, 0),
+  box(0.08, 0.06, 0.08, z0=0.57) | move( 0.64, 0.54, 0),
+] | mat("pod_lens_black", color=(0.06, 0.07, 0.09), metallic=0.45, roughness=0.14) | flat()
+
+# Waymo signature teal & electric-blue minimalist side livery cleanly between wheel arches
+waymo_teal = [
+  box(0.03, 0.38, 0.06, z0=0.29) | move(-0.612,  0.16, 0),
+  box(0.03, 0.38, 0.06, z0=0.29) | move( 0.612,  0.16, 0),
+] | mat("waymo_teal", color=(0.0, 0.85, 0.58), metallic=0.15, roughness=0.28) | flat()
+
+waymo_blue = [
+  box(0.03, 0.32, 0.06, z0=0.29) | move(-0.612, -0.19, 0),
+  box(0.03, 0.32, 0.06, z0=0.29) | move( 0.612, -0.19, 0),
+] | mat("waymo_blue", color=(0.14, 0.44, 0.96), metallic=0.15, roughness=0.28) | flat()
+
+# Lower EV rocker skirts, front grille panel & rear diffuser
+trim_dark = [
+  box(1.22, 0.10, 0.11, z0=0.15) | move(0,  1.10, 0) | bevel(vertical, 0.04, segs=1),
+  box(1.22, 0.10, 0.12, z0=0.15) | move(0, -1.10, 0) | bevel(vertical, 0.04, segs=1),
+  box(0.62, 0.05, 0.19, z0=0.30) | move(0,  1.11, 0) | bevel(vertical, 0.02, segs=1),
+  box(0.92, 1.98, 0.11, z0=0.14),
+] | mat("waymo_trim", color=(0.13, 0.14, 0.17), metallic=0.28, roughness=0.45) | flat()
+
+# Sleek slim LED headlights & full-width EV taillight bar
+headlights = [
+  box(0.28, 0.06, 0.08, z0=0.45) | move(-0.39, 1.11, 0),
+  box(0.28, 0.06, 0.08, z0=0.45) | move( 0.39, 1.11, 0),
+] | mat("waymo_headlight", color=(0.92, 0.98, 1.0), emissive=(0.88, 0.96, 1.0), emissive_strength=1.7, roughness=0.18) | flat()
+
+taillights = [
+  box(0.96, 0.06, 0.08, z0=0.48) | move(0, -1.11, 0),
+] | mat("waymo_taillight", color=(1.0, 0.12, 0.12), emissive=(1.0, 0.10, 0.10), emissive_strength=1.6, roughness=0.22) | flat()
+
+# EV tires & dark machined gunmetal aero wheels
+def make_tire() = cyl(wr, ww, segs=14, axis=x)
+def make_rim() = cyl(wr * 0.62, ww + 0.03, segs=10, axis=x)
+
+wheel_fl = make_tire() | move(-wx, wy_f, wz) | mat("tire_fl", color=(0.11, 0.12, 0.14), roughness=0.80) | flat()
+wheel_fr = make_tire() | move( wx, wy_f, wz) | mat("tire_fr", color=(0.11, 0.12, 0.14), roughness=0.80) | flat()
+wheel_rl = make_tire() | move(-wx, wy_r, wz) | mat("tire_rl", color=(0.11, 0.12, 0.14), roughness=0.80) | flat()
+wheel_rr = make_tire() | move( wx, wy_r, wz) | mat("tire_rr", color=(0.11, 0.12, 0.14), roughness=0.80) | flat()
+
+rim_fl = make_rim() | move(-wx, wy_f, wz) | mat("rim_fl", color=(0.32, 0.36, 0.42), metallic=0.82, roughness=0.24) | flat()
+rim_fr = make_rim() | move( wx, wy_f, wz) | mat("rim_fr", color=(0.32, 0.36, 0.42), metallic=0.82, roughness=0.24) | flat()
+rim_rl = make_rim() | move(-wx, wy_r, wz) | mat("rim_rl", color=(0.32, 0.36, 0.42), metallic=0.82, roughness=0.24) | flat()
+rim_rr = make_rim() | move( wx, wy_r, wz) | mat("rim_rr", color=(0.32, 0.36, 0.42), metallic=0.82, roughness=0.24) | flat()

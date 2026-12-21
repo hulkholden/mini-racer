@@ -8,6 +8,7 @@ export interface CarVisualRig {
   wheelSpinNodes: THREE.Object3D[];
   setWheelAnimation: (steerAngle: number, wheelSpin: number) => void;
   setVisualPitchRoll: (pitch: number, roll: number) => void;
+  setGhostAppearance: (colorHex: number, opacity: number) => void;
 }
 
 export interface CarAssetTemplate {
@@ -81,6 +82,8 @@ export function createCarRig(
     }
   });
 
+  const ghostMaterials: Array<{ mat: THREE.MeshStandardMaterial; isDarkPart: boolean }> = [];
+
   for (const mesh of allMeshes) {
     if (isGhost) {
       mesh.castShadow = false;
@@ -91,7 +94,7 @@ export function createCarRig(
         mesh.name.includes('bumper') ||
         mesh.name.includes('spoiler');
       const baseColor = isDarkPart ? ghostColor.clone().multiplyScalar(0.35) : ghostColor;
-      mesh.material = new THREE.MeshStandardMaterial({
+      const mat = new THREE.MeshStandardMaterial({
         color: baseColor,
         emissive: ghostColor,
         emissiveIntensity: isDarkPart ? 0.12 : 0.32,
@@ -101,6 +104,8 @@ export function createCarRig(
         opacity: isDarkPart ? ghostOpacity * 0.85 : ghostOpacity,
         depthWrite: false,
       });
+      mesh.material = mat;
+      ghostMaterials.push({ mat, isDarkPart });
     } else {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -184,6 +189,15 @@ export function createCarRig(
     setVisualPitchRoll(pitch: number, roll: number) {
       bodyGroup.rotation.x = pitch;
       bodyGroup.rotation.z = roll;
+    },
+    setGhostAppearance(colorHex: number, opacity: number) {
+      const nextColor = new THREE.Color(colorHex);
+      const darkColor = nextColor.clone().multiplyScalar(0.35);
+      for (const { mat, isDarkPart } of ghostMaterials) {
+        mat.color.copy(isDarkPart ? darkColor : nextColor);
+        mat.emissive.copy(nextColor);
+        mat.opacity = isDarkPart ? opacity * 0.85 : opacity;
+      }
     },
   };
 }

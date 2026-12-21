@@ -86,11 +86,12 @@ export class CarShowroom {
 
   private updateFraming(aspect: number): void {
     this.camera.aspect = aspect;
-    // Pull back gently on narrow/portrait viewports so the car stays 100% framed in the center
+    // Pull back gently on narrow/portrait viewports so even tall vehicles (like Sundae Van)
+    // stay 100% framed in the exact center of the screen
     const narrowScale = aspect < 1.15 ? 1.15 / Math.max(0.55, aspect) : 1.0;
-    const dist = 5.15 * narrowScale;
-    this.camera.position.set(0, 1.78 * Math.sqrt(narrowScale), dist);
-    this.camera.lookAt(0, 0.36, 0);
+    const dist = 5.65 * narrowScale;
+    this.camera.position.set(0, 2.05 * Math.sqrt(narrowScale), dist);
+    this.camera.lookAt(0, 0.58, 0);
     this.camera.updateProjectionMatrix();
   }
 

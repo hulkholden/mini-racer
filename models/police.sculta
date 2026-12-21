@@ -1,0 +1,94 @@
+# Low-poly Micro Machines Police Interceptor ("Squad Cruiser")
+# Export with: sculta eval --strict --scene --out public/assets/police.glb models/police.sculta
+
+wr = 0.25
+ww = 0.22
+wx = 0.57
+wy_f = 0.70
+wy_r = -0.68
+wz = wr
+
+_arch = cyl(wr + 0.07, ww + 0.12, segs=16, axis=x)
+_arches = [
+  _arch | move(-wx - 0.01, wy_f, wz),
+  _arch | move( wx + 0.01, wy_f, wz),
+  _arch | move(-wx - 0.01, wy_r, wz),
+  _arch | move( wx + 0.01, wy_r, wz),
+]
+
+_front_half = box(1.18, 0.88, 0.40, z0=0.18) | move(0, 0.68, 0) | bevel(vertical, 0.09, segs=2) | bevel(top_rim, 0.04, segs=1)
+_rear_half = box(1.18, 0.80, 0.42, z0=0.18) | move(0, -0.72, 0) | bevel(vertical, 0.09, segs=2) | bevel(top_rim, 0.04, segs=1)
+body_black = _front_half
+  | add(_rear_half)
+  | cut(_arches)
+  | mat("police_black", color=(0.11, 0.13, 0.17), metallic=0.18, roughness=0.28)
+  | flat()
+
+body_white = box(1.20, 0.86, 0.40, z0=0.18) | move(0, -0.02, 0) | bevel(top_rim, 0.03, segs=1)
+  | mat("police_white", color=(0.95, 0.96, 0.98), metallic=0.06, roughness=0.30)
+  | flat()
+
+hood_badge = box(0.24, 0.24, 0.03, z0=0.575) | rot(0, 0, 45) | move(0, 0.68, 0)
+  | mat("police_badge", color=(0.96, 0.80, 0.22), metallic=0.5, roughness=0.3)
+  | flat()
+
+windows = loft([
+  (0.56, [(-0.49, -0.56), (0.49, -0.56), (0.46, 0.36), (-0.46, 0.36)]),
+  (0.90, [(-0.39, -0.42), (0.39, -0.42), (0.38, 0.14), (-0.38, 0.14)]),
+], segs=16)
+  | mat("police_glass", color=(0.09, 0.13, 0.20), metallic=0.25, roughness=0.14)
+  | flat()
+
+roof = box(0.82, 0.62, 0.07, z0=0.87) | move(0, -0.14, 0) | bevel(vertical, 0.06, segs=1)
+  | mat("police_roof", color=(0.95, 0.96, 0.98), metallic=0.06, roughness=0.30)
+  | flat()
+
+lightbar_base = box(0.76, 0.18, 0.05, z0=0.93) | move(0, -0.06, 0)
+  | mat("lightbar_mount", color=(0.14, 0.15, 0.18), roughness=0.5)
+  | flat()
+
+siren_red = box(0.27, 0.16, 0.09, z0=0.97) | move(-0.23, -0.06, 0) | bevel(vertical, 0.03, segs=1)
+  | mat("siren_red", color=(1.0, 0.12, 0.14), emissive=(1.0, 0.10, 0.12), emissive_strength=2.2, roughness=0.2)
+  | flat()
+
+siren_center = box(0.18, 0.15, 0.08, z0=0.97) | move(0, -0.06, 0)
+  | mat("siren_white", color=(0.96, 0.98, 1.0), emissive=(0.95, 0.98, 1.0), emissive_strength=1.4, roughness=0.2)
+  | flat()
+
+siren_blue = box(0.27, 0.16, 0.09, z0=0.97) | move(0.23, -0.06, 0) | bevel(vertical, 0.03, segs=1)
+  | mat("siren_blue", color=(0.12, 0.45, 1.0), emissive=(0.10, 0.48, 1.0), emissive_strength=2.2, roughness=0.2)
+  | flat()
+
+_bumper_f = box(1.22, 0.14, 0.16, z0=0.14) | move(0, 1.13, 0) | bevel(vertical, 0.04, segs=1)
+_bumper_r = box(1.22, 0.14, 0.16, z0=0.14) | move(0, -1.13, 0) | bevel(vertical, 0.04, segs=1)
+_under = box(0.88, 1.96, 0.12, z0=0.12)
+_push_l = box(0.07, 0.12, 0.30, z0=0.18) | move(-0.26, 1.19, 0)
+_push_r = box(0.07, 0.12, 0.30, z0=0.18) | move( 0.26, 1.19, 0)
+_push_top = box(0.60, 0.07, 0.06, z0=0.41) | move(0, 1.21, 0)
+_push_mid = box(0.60, 0.07, 0.06, z0=0.28) | move(0, 1.21, 0)
+bumpers = [_bumper_f, _bumper_r, _under, _push_l, _push_r, _push_top, _push_mid]
+  | mat("police_trim", color=(0.14, 0.15, 0.18), metallic=0.25, roughness=0.55)
+  | flat()
+
+headlights = [
+  box(0.24, 0.08, 0.12, z0=0.35) | move(-0.38, 1.12, 0),
+  box(0.24, 0.08, 0.12, z0=0.35) | move( 0.38, 1.12, 0),
+] | mat("police_headlight", color=(1.0, 0.97, 0.82), emissive=(1.0, 0.96, 0.80), emissive_strength=1.5, roughness=0.2) | flat()
+
+taillights = [
+  box(0.28, 0.08, 0.11, z0=0.38) | move(-0.36, -1.12, 0),
+  box(0.28, 0.08, 0.11, z0=0.38) | move( 0.36, -1.12, 0),
+] | mat("police_taillight", color=(1.0, 0.12, 0.10), emissive=(1.0, 0.10, 0.08), emissive_strength=1.4, roughness=0.25) | flat()
+
+def make_tire() = cyl(wr, ww, segs=14, axis=x)
+def make_rim() = cyl(wr * 0.56, ww + 0.03, segs=8, axis=x)
+
+wheel_fl = make_tire() | move(-wx, wy_f, wz) | mat("tire_fl", color=(0.12, 0.12, 0.14), roughness=0.82) | flat()
+wheel_fr = make_tire() | move( wx, wy_f, wz) | mat("tire_fr", color=(0.12, 0.12, 0.14), roughness=0.82) | flat()
+wheel_rl = make_tire() | move(-wx, wy_r, wz) | mat("tire_rl", color=(0.12, 0.12, 0.14), roughness=0.82) | flat()
+wheel_rr = make_tire() | move( wx, wy_r, wz) | mat("tire_rr", color=(0.12, 0.12, 0.14), roughness=0.82) | flat()
+
+rim_fl = make_rim() | move(-wx, wy_f, wz) | mat("rim_fl", color=(0.84, 0.87, 0.92), metallic=0.82, roughness=0.24) | flat()
+rim_fr = make_rim() | move( wx, wy_f, wz) | mat("rim_fr", color=(0.84, 0.87, 0.92), metallic=0.82, roughness=0.24) | flat()
+rim_rl = make_rim() | move(-wx, wy_r, wz) | mat("rim_rl", color=(0.84, 0.87, 0.92), metallic=0.82, roughness=0.24) | flat()
+rim_rr = make_rim() | move( wx, wy_r, wz) | mat("rim_rr", color=(0.84, 0.87, 0.92), metallic=0.82, roughness=0.24) | flat()

@@ -7,7 +7,7 @@ import {
   type PhysicsParams,
 } from './types';
 import type { BuiltTrack } from './track/trackTypes';
-import { CAR_CATALOG, type CarDefinition } from './data/cars';
+import { CAR_CATALOG, getCarById, type CarDefinition } from './data/cars';
 import { LEVEL_CATALOG, type LevelDefinition } from './data/levels';
 import {
   createCarRig,
@@ -157,13 +157,24 @@ async function bootstrap(): Promise<void> {
   let selectedCarIndex = 0;
   let selectedLevelIndex = 0;
   const carTemplateCache = new Map<string, CarAssetTemplate>();
+  const carTemplatePromises = new Map<string, Promise<CarAssetTemplate>>();
 
-  const loadCarTemplateFor = async (car: CarDefinition): Promise<CarAssetTemplate> => {
+  const loadCarTemplateFor = (car: CarDefinition): Promise<CarAssetTemplate> => {
     const cached = carTemplateCache.get(car.id);
-    if (cached) return cached;
-    const loaded = await loadCarAsset(car.assetUrl);
-    carTemplateCache.set(car.id, loaded);
-    return loaded;
+    if (cached) return Promise.resolve(cached);
+    const inflight = carTemplatePromises.get(car.id);
+    if (inflight) return inflight;
+    const promise = loadCarAsset(car.assetUrl)
+      .then((loaded) => {
+        carTemplateCache.set(car.id, loaded);
+        return loaded;
+      })
+      .catch((err) => {
+        carTemplatePromises.delete(car.id);
+        throw err;
+      });
+    carTemplatePromises.set(car.id, promise);
+    return promise;
   };
 
   // Initial level & car setup
@@ -174,6 +185,13 @@ async function bootstrap(): Promise<void> {
 
   let activeCarTemplate = await loadCarTemplateFor(activeCarDef);
   carShowroom.setCar(activeCarTemplate);
+
+  // Warm the remaining car GLBs in the background so cycling in Car Select is instantaneous
+  for (const car of CAR_CATALOG) {
+    if (car.id !== activeCarDef.id) {
+      void loadCarTemplateFor(car);
+    }
+  }
 
   let playerRig: CarVisualRig = createCarRig(activeCarTemplate, {
     ghost: false,
@@ -194,7 +212,15 @@ async function bootstrap(): Promise<void> {
 
   let lapTracker = new LapTracker(track.startGate, track.checkpoints);
   const ghostRecorder = new GhostRecorder();
-  const ghostPlayer = new MultiGhostPlayer(activeCarTemplate, activeLevelDef.id);
+  const ghostPlayer = new MultiGhostPlayer(
+    activeCarTemplate,
+    {
+      getCachedTemplate: (carId) => carTemplateCache.get(getCarById(carId).id) ?? null,
+      loadTemplate: (carId) => loadCarTemplateFor(getCarById(carId)),
+      getRideHeightOffset: (carId) => getCarById(carId).rideHeightOffset,
+    },
+    activeLevelDef.id,
+  );
   trackScene.add(ghostPlayer.group);
 
   let simTick = 0;
@@ -226,7 +252,6 @@ async function bootstrap(): Promise<void> {
 
   const syncGhostsForActiveLevel = (): void => {
     ghostPlayer.setLevelId(activeLevelDef.id);
-    ghostPlayer.setTemplate(activeCarTemplate);
     const loaded = ghostPlayer.loadFromStorage();
     ghostColorCursor = loaded + 1;
     lapTracker.setBestTime(ghostPlayer.getBestTime());
@@ -255,9 +280,13 @@ async function bootstrap(): Promise<void> {
     if (!silent) showToast('Reset to Start Line', 1200);
   };
 
+  let carLoadSeq = 0;
   const applySelectedCar = async (car: CarDefinition): Promise<void> => {
+    const seq = ++carLoadSeq;
     activeCarDef = car;
-    activeCarTemplate = await loadCarTemplateFor(car);
+    const loadedTemplate = await loadCarTemplateFor(car);
+    if (seq !== carLoadSeq) return;
+    activeCarTemplate = loadedTemplate;
     carShowroom.setCar(activeCarTemplate);
 
     // Apply car-specific physics overrides if provided
@@ -269,11 +298,11 @@ async function bootstrap(): Promise<void> {
       ghost: false,
       rideHeightOffset: car.rideHeightOffset,
     });
+    playerRig.root.visible = screen === 'racing';
     trackScene.add(playerRig.root);
     if (physicsDebug.isVisible) {
       setCarDebugXray(true);
     }
-    ghostPlayer.setTemplate(activeCarTemplate);
   };
 
   const applySelectedLevel = async (level: LevelDefinition): Promise<void> => {
@@ -683,6 +712,7 @@ async function bootstrap(): Promise<void> {
             completed.lapNumber,
             completed.lapTimeSec,
             ghostColorCursor++,
+            activeCarDef.id,
           );
           ghostPlayer.addRecording(rec, completed.isNewBest);
           ghostPlayer.saveToStorage();

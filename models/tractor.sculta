@@ -1,0 +1,95 @@
+# Low-poly Micro Machines Farm Tractor ("Turbo Tractor")
+# Export with: sculta eval --strict --scene --out public/assets/tractor.glb models/tractor.sculta
+
+wr_f = 0.24
+ww_f = 0.20
+wx_f = 0.48
+wy_f = 0.78
+wz_f = wr_f
+
+wr_r = 0.42
+ww_r = 0.30
+wx_r = 0.54
+wy_r = -0.56
+wz_r = wr_r
+
+_frame = box(0.62, 1.88, 0.24, z0=0.22) | move(0, 0.08, 0)
+_axle_f = cyl(0.07, 0.96, segs=10, axis=x) | move(0, wy_f, wz_f)
+_axle_r = cyl(0.10, 1.06, segs=10, axis=x) | move(0, wy_r, wz_r)
+_front_weight = box(0.68, 0.16, 0.22, z0=0.22) | move(0, 1.06, 0) | bevel(vertical, 0.04, segs=1)
+_grille_bg = box(0.50, 0.06, 0.34, z0=0.46) | move(0, 1.03, 0)
+_stalk_l = box(0.18, 0.06, 0.06, z0=0.58) | move(-0.38, 0.90, 0)
+_stalk_r = box(0.18, 0.06, 0.06, z0=0.58) | move( 0.38, 0.90, 0)
+_step_l = box(0.18, 0.30, 0.05, z0=0.28) | move(-0.40, 0.04, 0)
+_step_r = box(0.18, 0.30, 0.05, z0=0.28) | move( 0.40, 0.04, 0)
+
+chassis = [_frame, _axle_f, _axle_r, _front_weight, _grille_bg, _stalk_l, _stalk_r, _step_l, _step_r]
+  | mat("tractor_iron", color=(0.15, 0.16, 0.19), metallic=0.35, roughness=0.55)
+  | flat()
+
+_hood = box(0.66, 1.18, 0.46, z0=0.42) | move(0, 0.46, 0) | bevel(vertical, 0.07, segs=2) | bevel(top_rim, 0.06, segs=1)
+_cab_base = box(0.84, 0.88, 0.42, z0=0.42) | move(0, -0.54, 0) | bevel(vertical, 0.06, segs=1)
+_fender_l = box(0.32, 0.74, 0.08, z0=0.88) | move(-0.52, -0.56, 0) | bevel(vertical, 0.04, segs=1)
+_fender_r = box(0.32, 0.74, 0.08, z0=0.88) | move( 0.52, -0.56, 0) | bevel(vertical, 0.04, segs=1)
+_fender_b_l = box(0.32, 0.08, 0.34, z0=0.58) | move(-0.52, -0.94, 0)
+_fender_b_r = box(0.32, 0.08, 0.34, z0=0.58) | move( 0.52, -0.94, 0)
+
+body_green = _hood
+  | add(_cab_base)
+  | add(_fender_l)
+  | add(_fender_r)
+  | add(_fender_b_l)
+  | add(_fender_b_r)
+  | mat("tractor_green", color=(0.14, 0.62, 0.20), metallic=0.12, roughness=0.30)
+  | flat()
+
+yellow_trim = [
+  box(0.03, 1.06, 0.08, z0=0.66) | move(-0.33, 0.46, 0),
+  box(0.03, 1.06, 0.08, z0=0.66) | move( 0.33, 0.46, 0),
+  box(0.56, 0.04, 0.06, z0=0.78) | move(0, 1.04, 0),
+  box(0.56, 0.04, 0.06, z0=0.45) | move(0, 1.04, 0),
+] | mat("tractor_yellow", color=(0.98, 0.80, 0.12), metallic=0.10, roughness=0.32) | flat()
+
+cab_glass = loft([
+  (0.82, [(-0.40, -0.92), (0.40, -0.92), (0.38, -0.14), (-0.38, -0.14)]),
+  (1.26, [(-0.36, -0.88), (0.36, -0.88), (0.34, -0.22), (-0.34, -0.22)]),
+], segs=16)
+  | mat("tractor_glass", color=(0.10, 0.16, 0.22), metallic=0.25, roughness=0.14)
+  | flat()
+
+cab_roof = box(0.84, 0.78, 0.09, z0=1.24) | move(0, -0.55, 0) | bevel(vertical, 0.06, segs=1)
+  | mat("tractor_roof", color=(0.14, 0.62, 0.20), metallic=0.12, roughness=0.30)
+  | flat()
+
+beacon = cyl(0.07, 0.11, segs=10, z0=1.32) | move(0, -0.45, 0)
+  | mat("tractor_beacon", color=(1.0, 0.68, 0.08), emissive=(1.0, 0.62, 0.05), emissive_strength=2.0, roughness=0.2)
+  | flat()
+
+_stack_main = cyl(0.055, 0.78, segs=10, z0=0.56) | move(0.36, 0.36, 0)
+_stack_muffler = cyl(0.085, 0.26, segs=10, z0=0.72) | move(0.36, 0.36, 0)
+_stack_tip = cyl(0.05, 0.14, segs=10) | rot(0, 35, 0) | move(0.40, 0.36, 1.36)
+exhaust = _stack_main
+  | add(_stack_muffler)
+  | add(_stack_tip)
+  | mat("tractor_exhaust", color=(0.24, 0.26, 0.30), metallic=0.72, roughness=0.35)
+  | flat()
+
+headlights = [
+  cyl(0.085, 0.10, segs=10, axis=y) | move(-0.46, 0.92, 0.61),
+  cyl(0.085, 0.10, segs=10, axis=y) | move( 0.46, 0.92, 0.61),
+] | mat("tractor_headlight", color=(1.0, 0.97, 0.82), emissive=(1.0, 0.95, 0.78), emissive_strength=1.6, roughness=0.2) | flat()
+
+taillights = [
+  box(0.14, 0.06, 0.08, z0=0.80) | move(-0.52, -0.98, 0),
+  box(0.14, 0.06, 0.08, z0=0.80) | move( 0.52, -0.98, 0),
+] | mat("tractor_taillight", color=(1.0, 0.12, 0.10), emissive=(1.0, 0.10, 0.08), emissive_strength=1.4, roughness=0.25) | flat()
+
+wheel_fl = cyl(wr_f, ww_f, segs=14, axis=x) | move(-wx_f, wy_f, wz_f) | mat("tire_fl", color=(0.12, 0.12, 0.14), roughness=0.85) | flat()
+wheel_fr = cyl(wr_f, ww_f, segs=14, axis=x) | move( wx_f, wy_f, wz_f) | mat("tire_fr", color=(0.12, 0.12, 0.14), roughness=0.85) | flat()
+wheel_rl = cyl(wr_r, ww_r, segs=16, axis=x) | move(-wx_r, wy_r, wz_r) | mat("tire_rl", color=(0.12, 0.12, 0.14), roughness=0.85) | flat()
+wheel_rr = cyl(wr_r, ww_r, segs=16, axis=x) | move( wx_r, wy_r, wz_r) | mat("tire_rr", color=(0.12, 0.12, 0.14), roughness=0.85) | flat()
+
+rim_fl = cyl(wr_f * 0.58, ww_f + 0.03, segs=8, axis=x) | move(-wx_f, wy_f, wz_f) | mat("rim_fl", color=(0.98, 0.80, 0.12), metallic=0.25, roughness=0.30) | flat()
+rim_fr = cyl(wr_f * 0.58, ww_f + 0.03, segs=8, axis=x) | move( wx_f, wy_f, wz_f) | mat("rim_fr", color=(0.98, 0.80, 0.12), metallic=0.25, roughness=0.30) | flat()
+rim_rl = cyl(wr_r * 0.58, ww_r + 0.04, segs=10, axis=x) | move(-wx_r, wy_r, wz_r) | mat("rim_rl", color=(0.98, 0.80, 0.12), metallic=0.25, roughness=0.30) | flat()
+rim_rr = cyl(wr_r * 0.58, ww_r + 0.04, segs=10, axis=x) | move( wx_r, wy_r, wz_r) | mat("rim_rr", color=(0.98, 0.80, 0.12), metallic=0.25, roughness=0.30) | flat()

@@ -32,6 +32,7 @@ export interface VehiclePose {
 
 export interface GhostRecording {
   id: string;
+  carId: string;
   lapNumber: number;
   lapTimeSec: number;
   tickRate: number;
@@ -44,6 +45,8 @@ export interface GhostRecording {
 
 export interface SerializedGhostRecording {
   id: string;
+  /** Optional for backwards compatibility with ghosts saved before multi-car support. */
+  carId?: string;
   lapNumber: number;
   lapTimeSec: number;
   tickRate: number;

@@ -1,0 +1,115 @@
+# Low-poly Micro Machines Ice Cream Truck ("Sundae Van")
+# Export with: sculta eval --strict --scene --out public/assets/ice-cream.glb models/ice-cream.sculta
+
+wr = 0.25
+ww = 0.22
+wx = 0.58
+wy_f = 0.68
+wy_r = -0.66
+wz = wr
+
+_arch = cyl(wr + 0.07, ww + 0.12, segs=16, axis=x)
+_arches = [
+  _arch | move(-wx - 0.01, wy_f, wz),
+  _arch | move( wx + 0.01, wy_f, wz),
+  _arch | move(-wx - 0.01, wy_r, wz),
+  _arch | move( wx + 0.01, wy_r, wz),
+]
+
+body_blue = box(1.22, 2.24, 0.36, z0=0.20) | bevel(vertical, 0.09, segs=2)
+  | cut(_arches)
+  | mat("icecream_blue", color=(0.40, 0.80, 0.96), metallic=0.06, roughness=0.30)
+  | flat()
+
+_upper_main = box(1.20, 2.16, 0.60, z0=0.55) | move(0, -0.04, 0) | bevel(vertical, 0.09, segs=2) | bevel(top_rim, 0.07, segs=1)
+_roof_cap = box(1.06, 1.98, 0.06, z0=1.12) | move(0, -0.04, 0) | bevel(vertical, 0.06, segs=1)
+body_cream = _upper_main
+  | add(_roof_cap)
+  | mat("icecream_cream", color=(0.99, 0.96, 0.90), metallic=0.04, roughness=0.32)
+  | flat()
+
+_stripe_l = box(0.03, 2.12, 0.11, z0=0.52) | move(-0.61, -0.02, 0)
+_stripe_r = box(0.03, 2.12, 0.11, z0=0.52) | move( 0.61, -0.02, 0)
+_stripe_f = box(1.12, 0.03, 0.11, z0=0.52) | move(0,  1.12, 0)
+_stripe_b = box(1.12, 0.03, 0.11, z0=0.52) | move(0, -1.12, 0)
+_plinth = cyl(0.30, 0.07, segs=12, z0=1.17) | move(0, -0.18, 0)
+
+pink_trim = [_stripe_l, _stripe_r, _stripe_f, _stripe_b, _plinth]
+  | mat("icecream_pink", color=(0.98, 0.42, 0.66), metallic=0.05, roughness=0.30)
+  | flat()
+
+windows = [
+  box(0.96, 0.05, 0.34, z0=0.72) | move(0, 1.04, 0),
+  box(0.05, 0.56, 0.30, z0=0.72) | move(-0.59, 0.56, 0),
+  box(0.05, 0.56, 0.30, z0=0.72) | move( 0.59, 0.56, 0),
+  box(0.05, 0.86, 0.30, z0=0.70) | move( 0.59, -0.28, 0),
+  box(0.76, 0.05, 0.28, z0=0.74) | move(0, -1.11, 0),
+] | mat("icecream_glass", color=(0.12, 0.18, 0.28), metallic=0.22, roughness=0.14) | flat()
+
+_awn_p = [
+  box(0.24, 0.16, 0.05) | rot(0, 22, 0) | move(0.69, -0.60 + i * 0.32, 0.99)
+  for i in range(3)
+]
+_awn_w = [
+  box(0.24, 0.16, 0.05) | rot(0, 22, 0) | move(0.69, -0.44 + i * 0.32, 0.99)
+  for i in range(2)
+]
+awning_pink = _awn_p | mat("awning_pink", color=(0.98, 0.36, 0.60), roughness=0.38) | flat()
+awning_white = _awn_w | mat("awning_white", color=(0.99, 0.99, 1.0), roughness=0.38) | flat()
+
+counter = box(0.14, 0.90, 0.05, z0=0.66) | move(0.64, -0.28, 0)
+  | mat("counter_wood", color=(0.92, 0.74, 0.44), roughness=0.5)
+  | flat()
+
+waffle_cone = cone(0.04, 0.21, 0.36, segs=12, z0=1.22) | move(0, -0.18, 0)
+  | mat("waffle_cone", color=(0.86, 0.62, 0.28), roughness=0.65)
+  | flat()
+
+scoop_mint = icosphere(0.21, subdiv=1) | move(-0.08, -0.18, 1.62)
+  | mat("scoop_mint", color=(0.52, 0.94, 0.74), roughness=0.45)
+  | flat()
+
+scoop_berry = icosphere(0.20, subdiv=1) | move(0.09, -0.16, 1.66)
+  | mat("scoop_berry", color=(1.0, 0.54, 0.74), roughness=0.45)
+  | flat()
+
+scoop_vanilla = icosphere(0.18, subdiv=1) | move(0, -0.20, 1.78)
+  | mat("scoop_vanilla", color=(1.0, 0.98, 0.90), roughness=0.42)
+  | flat()
+
+cherry = icosphere(0.075, subdiv=1) | move(0, -0.20, 1.97)
+  | mat("cherry_red", color=(0.95, 0.10, 0.16), emissive=(0.35, 0.02, 0.04), roughness=0.2)
+  | flat()
+
+speaker = cone(0.06, 0.12, 0.18, segs=10) | rot(-90, 0, 0) | move(0, 0.64, 1.24)
+  | mat("speaker_white", color=(0.94, 0.95, 0.98), metallic=0.2, roughness=0.35)
+  | flat()
+
+bumpers = [
+  box(1.26, 0.12, 0.14, z0=0.16) | move(0,  1.14, 0) | bevel(vertical, 0.04, segs=1),
+  box(1.26, 0.12, 0.14, z0=0.16) | move(0, -1.14, 0) | bevel(vertical, 0.04, segs=1),
+  box(0.90, 1.98, 0.12, z0=0.14),
+] | mat("icecream_bumper", color=(0.86, 0.89, 0.93), metallic=0.55, roughness=0.30) | flat()
+
+headlights = [
+  cyl(0.09, 0.06, segs=12, axis=y) | move(-0.38, 1.12, 0.39),
+  cyl(0.09, 0.06, segs=12, axis=y) | move( 0.38, 1.12, 0.39),
+] | mat("icecream_headlight", color=(1.0, 0.97, 0.82), emissive=(1.0, 0.96, 0.80), emissive_strength=1.5, roughness=0.2) | flat()
+
+taillights = [
+  box(0.14, 0.06, 0.16, z0=0.36) | move(-0.46, -1.12, 0),
+  box(0.14, 0.06, 0.16, z0=0.36) | move( 0.46, -1.12, 0),
+] | mat("icecream_taillight", color=(1.0, 0.14, 0.14), emissive=(1.0, 0.12, 0.10), emissive_strength=1.4, roughness=0.25) | flat()
+
+def make_tire() = cyl(wr, ww, segs=14, axis=x)
+def make_rim() = cyl(wr * 0.58, ww + 0.03, segs=10, axis=x)
+
+wheel_fl = make_tire() | move(-wx, wy_f, wz) | mat("tire_fl", color=(0.14, 0.14, 0.17), roughness=0.82) | flat()
+wheel_fr = make_tire() | move( wx, wy_f, wz) | mat("tire_fr", color=(0.14, 0.14, 0.17), roughness=0.82) | flat()
+wheel_rl = make_tire() | move(-wx, wy_r, wz) | mat("tire_rl", color=(0.14, 0.14, 0.17), roughness=0.82) | flat()
+wheel_rr = make_tire() | move( wx, wy_r, wz) | mat("tire_rr", color=(0.14, 0.14, 0.17), roughness=0.82) | flat()
+
+rim_fl = make_rim() | move(-wx, wy_f, wz) | mat("rim_fl", color=(0.98, 0.82, 0.88), metallic=0.35, roughness=0.28) | flat()
+rim_fr = make_rim() | move( wx, wy_f, wz) | mat("rim_fr", color=(0.98, 0.82, 0.88), metallic=0.35, roughness=0.28) | flat()
+rim_rl = make_rim() | move(-wx, wy_r, wz) | mat("rim_rl", color=(0.98, 0.82, 0.88), metallic=0.35, roughness=0.28) | flat()
+rim_rr = make_rim() | move( wx, wy_r, wz) | mat("rim_rr", color=(0.98, 0.82, 0.88), metallic=0.35, roughness=0.28) | flat()

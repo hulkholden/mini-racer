@@ -11,6 +11,13 @@ import { createCarRig, type CarAssetTemplate, type CarVisualRig } from '../car/c
 const LEGACY_STORAGE_KEY = 'mini-racer:ghosts:v1';
 const STORAGE_KEY_PREFIX = 'mini-racer:ghosts:v1:';
 const MAX_SAVED_GHOSTS = 16;
+const DEFAULT_GHOST_CAR_ID = 'micro-gt';
+
+export interface GhostCarAssetResolver {
+  getCachedTemplate: (carId: string) => CarAssetTemplate | null;
+  loadTemplate: (carId: string) => Promise<CarAssetTemplate>;
+  getRideHeightOffset: (carId: string) => number;
+}
 
 function storageKeyForLevel(levelId: string): string {
   return `${STORAGE_KEY_PREFIX}${levelId}`;
@@ -36,16 +43,10 @@ export function peekBestLapForLevel(levelId: string): number | null {
   }
 }
 
-const GHOST_PALETTE = [
-  0xffc847, // Gold (reserved / best lap highlight)
-  0x4de3ff, // Cyan
-  0xa8ff60, // Lime
-  0xff70d9, // Magenta
-  0xff9f43, // Tangerine
-  0x9c88ff, // Lavender
-  0x55efc4, // Mint
-  0x74b9ff, // Sky
-];
+const BEST_GHOST_COLOR = 0xffe033; // Bright yellow for the fastest lap ghost
+const OTHER_GHOST_COLOR = 0x67d8ff; // Light blue for all other ghosts
+const BEST_GHOST_OPACITY = 0.56;
+const OTHER_GHOST_OPACITY = 0.36;
 
 /**
  * Records fixed-tick vehicle poses into a growable Float32Array (zero per-frame object allocations).
@@ -89,16 +90,22 @@ export class GhostRecorder {
     this.count++;
   }
 
-  finalize(lapNumber: number, lapTimeSec: number, colorIndex: number): GhostRecording {
+  finalize(
+    lapNumber: number,
+    lapTimeSec: number,
+    _colorIndex: number,
+    carId = DEFAULT_GHOST_CAR_ID,
+  ): GhostRecording {
     const slice = this.buffer.slice(0, this.count * FRAME_STRIDE);
     return {
       id: `ghost-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      carId,
       lapNumber,
       lapTimeSec,
       tickRate: FIXED_TICK_RATE,
       frameCount: this.count,
       data: slice,
-      colorHex: GHOST_PALETTE[colorIndex % GHOST_PALETTE.length],
+      colorHex: OTHER_GHOST_COLOR,
       createdAt: Date.now(),
     };
   }
@@ -107,32 +114,41 @@ export class GhostRecorder {
 interface ActiveGhost {
   recording: GhostRecording;
   rig: CarVisualRig;
+  isBest: boolean;
 }
 
 /**
  * Manages simultaneous playback of many ghost recordings on screen at once.
- * Samples each ghost strictly by simulation time (simTimeSec * recording.tickRate)
- * with exact lerp + slerp between adjacent ticks — completely immune to frameskips.
+ * Each ghost uses the 3D vehicle model it was recorded with, and samples strictly
+ * by simulation time (simTimeSec * recording.tickRate) with exact lerp + slerp
+ * between adjacent ticks — completely immune to frameskips.
  */
 export class MultiGhostPlayer {
   readonly group = new THREE.Group();
   private readonly active: ActiveGhost[] = [];
-  private template: CarAssetTemplate;
+  private fallbackTemplate: CarAssetTemplate;
+  private readonly assetResolver: GhostCarAssetResolver;
   private levelId: string;
   private visible = true;
+  private sceneGeneration = 0;
 
   // Scratch objects to keep render loop allocation-free even with dozens of ghosts
   private readonly q0 = new THREE.Quaternion();
   private readonly q1 = new THREE.Quaternion();
   private readonly qOut = new THREE.Quaternion();
 
-  constructor(template: CarAssetTemplate, levelId = 'figure-8-test') {
-    this.template = template;
+  constructor(
+    fallbackTemplate: CarAssetTemplate,
+    assetResolver: GhostCarAssetResolver,
+    levelId = 'figure-8-test',
+  ) {
+    this.fallbackTemplate = fallbackTemplate;
+    this.assetResolver = assetResolver;
     this.levelId = levelId;
   }
 
-  setTemplate(template: CarAssetTemplate): void {
-    this.template = template;
+  setFallbackTemplate(template: CarAssetTemplate): void {
+    this.fallbackTemplate = template;
   }
 
   setLevelId(levelId: string): void {
@@ -140,6 +156,7 @@ export class MultiGhostPlayer {
   }
 
   clearSceneOnly(): void {
+    this.sceneGeneration++;
     for (const a of this.active) {
       this.group.remove(a.rig.root);
     }
@@ -172,14 +189,69 @@ export class MultiGhostPlayer {
     return Number.isFinite(best) ? best : null;
   }
 
-  addRecording(rec: GhostRecording, isBest = false): void {
-    const rig = createCarRig(this.template, {
+  private buildGhostRig(
+    template: CarAssetTemplate,
+    rec: GhostRecording,
+    isBest: boolean,
+  ): CarVisualRig {
+    return createCarRig(template, {
       ghost: true,
-      ghostColorHex: isBest ? GHOST_PALETTE[0] : rec.colorHex,
-      ghostOpacity: isBest ? 0.56 : 0.34,
+      ghostColorHex: isBest ? BEST_GHOST_COLOR : OTHER_GHOST_COLOR,
+      ghostOpacity: isBest ? BEST_GHOST_OPACITY : OTHER_GHOST_OPACITY,
+      rideHeightOffset: this.assetResolver.getRideHeightOffset(rec.carId),
     });
+  }
+
+  private refreshBestHighlight(): void {
+    if (this.active.length === 0) return;
+    let fastest: ActiveGhost = this.active[0]!;
+    for (let i = 1; i < this.active.length; i++) {
+      const candidate = this.active[i]!;
+      if (candidate.recording.lapTimeSec < fastest.recording.lapTimeSec) {
+        fastest = candidate;
+      }
+    }
+    for (const entry of this.active) {
+      const shouldBeBest = entry === fastest;
+      if (entry.isBest !== shouldBeBest) {
+        entry.isBest = shouldBeBest;
+        entry.rig.setGhostAppearance(
+          shouldBeBest ? BEST_GHOST_COLOR : OTHER_GHOST_COLOR,
+          shouldBeBest ? BEST_GHOST_OPACITY : OTHER_GHOST_OPACITY,
+        );
+      }
+    }
+  }
+
+  addRecording(rec: GhostRecording, isBest = false): void {
+    const cachedTemplate = this.assetResolver.getCachedTemplate(rec.carId);
+    const initialTemplate = cachedTemplate ?? this.fallbackTemplate;
+    const rig = this.buildGhostRig(initialTemplate, rec, isBest);
     this.group.add(rig.root);
-    this.active.push({ recording: rec, rig });
+
+    const entry: ActiveGhost = { recording: rec, rig, isBest };
+    this.active.push(entry);
+
+    // If this ghost's car GLB is still loading in the background, swap its rig once ready
+    if (!cachedTemplate) {
+      const gen = this.sceneGeneration;
+      void this.assetResolver
+        .loadTemplate(rec.carId)
+        .then((loadedTemplate) => {
+          if (gen !== this.sceneGeneration) return;
+          if (!this.active.includes(entry)) return;
+          const prevRoot = entry.rig.root;
+          const nextRig = this.buildGhostRig(loadedTemplate, rec, entry.isBest);
+          nextRig.root.position.copy(prevRoot.position);
+          nextRig.root.quaternion.copy(prevRoot.quaternion);
+          this.group.remove(prevRoot);
+          this.group.add(nextRig.root);
+          entry.rig = nextRig;
+        })
+        .catch(() => {
+          // Keep fallback rig if the asset fails to load
+        });
+    }
 
     // Cap total simultaneous ghosts while always keeping the fastest laps
     if (this.active.length > MAX_SAVED_GHOSTS) {
@@ -189,6 +261,9 @@ export class MultiGhostPlayer {
         this.group.remove(removed.rig.root);
       }
     }
+
+    // Ensure strictly the single fastest ghost is yellow and all others are light blue
+    this.refreshBestHighlight();
   }
 
   clearAll(): void {
@@ -249,6 +324,7 @@ export class MultiGhostPlayer {
         .slice(0, 6);
       const payload: SerializedGhostRecording[] = top.map(({ recording: r }) => ({
         id: r.id,
+        carId: r.carId,
         lapNumber: r.lapNumber,
         lapTimeSec: r.lapTimeSec,
         tickRate: r.tickRate,
@@ -278,12 +354,16 @@ export class MultiGhostPlayer {
         if (!Array.isArray(item.data) || item.frameCount < 2) return;
         const rec: GhostRecording = {
           id: item.id,
+          carId:
+            typeof item.carId === 'string' && item.carId.length > 0
+              ? item.carId
+              : DEFAULT_GHOST_CAR_ID,
           lapNumber: item.lapNumber,
           lapTimeSec: item.lapTimeSec,
           tickRate: item.tickRate || FIXED_TICK_RATE,
           frameCount: item.frameCount,
           data: new Float32Array(item.data),
-          colorHex: item.colorHex ?? GHOST_PALETTE[(idx + 1) % GHOST_PALETTE.length],
+          colorHex: idx === 0 ? BEST_GHOST_COLOR : OTHER_GHOST_COLOR,
           createdAt: item.createdAt ?? Date.now(),
         };
         this.addRecording(rec, idx === 0);
