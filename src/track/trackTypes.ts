@@ -30,6 +30,14 @@ export interface TrackPreviewCameraConfig {
   fov?: number;
 }
 
+export interface TrackPropAssetStats {
+  readonly propCount: number;
+  readonly uniqueAssets: number;
+  readonly visualTriangles: number;
+  readonly wallColliderTriangles: number;
+  readonly groundColliderTriangles: number;
+}
+
 export interface BuiltTrack {
   group: THREE.Group;
   colliderData: TrackColliderData;
@@ -50,5 +58,7 @@ export interface BuiltTrack {
   getRespawnPoint?: (lastSafePos: THREE.Vector3, fallPos: THREE.Vector3) => TrackSpawn;
   /** Half-extent for the directional sun shadow camera frustum (defaults to 64). */
   shadowExtent?: number;
+  /** Optional prop visual-vs-collider triangle budget telemetry for debug inspection. */
+  propAssetStats?: TrackPropAssetStats;
   dispose: () => void;
 }

@@ -1,0 +1,26 @@
+# Desk Run placeholder prop: Handheld pink eraser (~6.0 x 3.0 x 1.4 cm -> 4.5 x 2.3 x 1.05 m)
+
+w = 4.5
+d = 2.3
+h = 1.05
+col_z0 = -0.52
+col_h = 3.32
+
+# --- Visual placeholder ---
+block = box(w, d, h, z0=0)
+  | bevel(vertical, 0.16, segs=1)
+  | mat("eraser_pink", color=(0.91, 0.56, 0.60), roughness=0.85)
+  | flat()
+  | group("visual")
+
+sleeve = box(w * 0.42, d + 0.06, h + 0.04, z0=0)
+  | mat("sleeve_paper", color=(0.94, 0.95, 0.97), roughness=0.70)
+  | flat()
+  | group("visual")
+
+# --- Low-poly wall collider ---
+col_wall = box(w, d, col_h, z0=col_z0)
+  | bevel(vertical, 0.35, segs=1)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")

@@ -1,0 +1,32 @@
+# Desk Run placeholder prop: Rectangular metal math/geometry set tin (~17.6 x 9.0 x 2.1 cm -> 13.2 x 6.8 x 1.6 m)
+
+w = 13.2
+d = 6.8
+h = 1.6
+col_z0 = -0.52
+col_h = 3.32
+
+# --- Visual placeholder ---
+tin_body = box(w, d, h, z0=0)
+  | bevel(vertical, 0.32, segs=1)
+  | mat("tin_metal", color=(0.74, 0.79, 0.85), metallic=0.60, roughness=0.36)
+  | flat()
+  | group("visual")
+
+lid_seam = box(w + 0.08, d + 0.08, 0.10, z0=h * 0.72 - 0.05)
+  | bevel(vertical, 0.32, segs=1)
+  | mat("lid_rim", color=(0.20, 0.25, 0.33), roughness=0.55)
+  | flat()
+  | group("visual")
+
+label_plate = box(w * 0.55, d * 0.42, 0.04, z0=h - 0.01)
+  | mat("label_plate", color=(0.25, 0.38, 0.58), roughness=0.48)
+  | flat()
+  | group("visual")
+
+# --- Low-poly wall collider ---
+col_wall = box(w, d, col_h, z0=col_z0)
+  | bevel(vertical, 0.50, segs=1)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")

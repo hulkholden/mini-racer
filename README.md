@@ -53,6 +53,13 @@ git push origin refs/tags/v0.1.0
 
 Source SFX clips live in `resources/sfx/` with provenance metadata in `resources/sfx/manifest.json`. Run `bun run build:sfx` (also invoked automatically by `bun run build`) to losslessly strip ID3 tags from the MP3s and pack all clips and variants into a single binary `public/assets/sfx-bundle.bin` loaded in one request.
 
+## Track prop assets & separate collision meshes
+
+Desk Run props are authored in `models/props/*.sculta` with cleanly separated visual geometry (`group("visual")`) and optimized low-poly physics meshes (`group("collider/wall")` for blocking obstacles, `group("collider/ground")` for rollable ground bumps, or no collider for decorative scatter).
+
+- Run `bun run build:models` (requires [Sculta](https://github.com/wrong-nebula/sculta)) to compile changed `models/props/*.sculta` sources with `--strict --scene` into `resources/props/*.glb`.
+- Run `bun run build:assets` (invoked automatically by `bun run build`) to validate and pack all prop GLBs into a single binary bundle (`public/assets/desk-props.bin`) loaded in one HTTP request. At runtime, `src/assets/meshAssetLoader.ts` strips collider nodes from visual rendering, shares GPU `BufferGeometry` and `Material` templates across instances (with optional per-instance `tint_*` material overrides), and bakes the low-poly collider triangles directly into Rapier.
+
 ## Regenerating the car model
 
 The low-poly car in `public/assets/car.glb` is generated from `models/car.sculta` using [Sculta](https://github.com/wrong-nebula/sculta):

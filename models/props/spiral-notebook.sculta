@@ -1,0 +1,64 @@
+# Desk Run placeholder prop: A4 Legal Pad ("NOTES") (~21.0 x 29.7 x 0.48 cm -> 15.8 x 22.3 x 0.36 m)
+# Portrait A4 canary-yellow legal pad with top taped binding header, chipboard backing,
+# ruled lines, and double red left margin; paired with a 12-tri beveled ground-bump collider.
+
+w = 15.8
+d = 22.3
+back_h = 0.08
+paper_h = 0.28
+h = back_h + paper_h
+header_d = 2.1
+
+# --- Visual placeholder ---
+backing = box(w + 0.08, d + 0.08, back_h, z0=0)
+  | mat("chipboard", color=(0.58, 0.47, 0.33), roughness=0.88)
+  | flat()
+  | group("visual")
+
+pad = box(w, d, paper_h, z0=back_h)
+  | mat("legal_yellow", color=(0.97, 0.92, 0.58), roughness=0.82)
+  | flat()
+  | group("visual")
+
+# Bound top header strip (Sculta +Y -> Three.js -Z)
+header_tape = box(w + 0.06, header_d, 0.06, z0=h - 0.01)
+  | move(0, d * 0.5 - header_d * 0.5, 0)
+  | mat("header_burgundy", color=(0.42, 0.14, 0.16), roughness=0.68)
+  | flat()
+  | group("visual")
+
+header_trim = box(w - 0.2, 0.14, 0.03, z0=h - 0.005)
+  | move(0, d * 0.5 - header_d - 0.22, 0)
+  | mat("perf_line", color=(0.70, 0.64, 0.36), roughness=0.82)
+  | flat()
+  | group("visual")
+
+# Classic double red vertical margin lines below the header
+rule_zone_d = d - header_d - 0.65
+rule_zone_cy = -(header_d + 0.35) * 0.5
+margin_lines = [
+  box(0.11, rule_zone_d, 0.02, z0=h - 0.005) | move(-w * 0.32, rule_zone_cy, 0),
+  box(0.11, rule_zone_d, 0.02, z0=h - 0.005) | move(-w * 0.298, rule_zone_cy, 0),
+] | mat("margin_red", color=(0.82, 0.26, 0.26), roughness=0.78)
+  | flat()
+  | group("visual")
+
+# Evenly spaced horizontal pale-blue legal ruling lines
+ruled_lines = [
+  box(w - 0.6, 0.11, 0.018, z0=h - 0.006)
+    | move(0, -d * 0.45 + i * 1.65, 0)
+  for i in range(11)
+] | mat("rule_blue", color=(0.45, 0.64, 0.78), roughness=0.80)
+  | flat()
+  | group("visual")
+
+# --- Low-poly beveled ground-bump collider (12 tris — smooth drive-over lip!) ---
+hw = w * 0.5
+hd = d * 0.5
+bev = 0.75
+col_ground = loft([
+  (0.0, [(-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd)]),
+  (h,   [(-hw + bev, -hd + bev), (hw - bev, -hd + bev), (hw - bev, hd - bev), (-hw + bev, hd - bev)]),
+]) | mat("collider_ground", color=(0.20, 0.92, 0.85), alpha=0.25)
+  | flat()
+  | group("collider/ground")

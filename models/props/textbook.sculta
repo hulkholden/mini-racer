@@ -1,0 +1,37 @@
+# Desk Run placeholder prop: Hardcover textbook (~20.5 x 13.4 x 2.9 cm -> 15.4 x 10.0 x 2.2 m)
+# Z-up (Sculta) -> Y-up (glTF/Three.js): X=X, Y=-Z, Z=Y.
+# Separate visual meshes (`group("visual")`) and low-poly wall collider (`group("collider/wall")`).
+
+w = 15.4
+d = 10.0
+h = 2.2
+col_z0 = -0.52
+col_h = 3.32
+
+# --- Visual placeholder ---
+_cover_top = box(w, d, 0.24, z0=h - 0.24)
+_cover_bot = box(w, d, 0.24, z0=0)
+_spine = box(w + 0.16, 0.60, h + 0.06, z0=-0.03) | move(0, d * 0.5 - 0.24, 0)
+cover = [_cover_top, _cover_bot, _spine]
+  | mat("tint_cover", color=(0.55, 0.72, 0.54), roughness=0.72)
+  | flat()
+  | group("visual")
+
+pages = box(w - 0.45, d - 0.55, h - 0.40, z0=0.20)
+  | move(0, -0.18, 0)
+  | mat("pages", color=(0.93, 0.91, 0.86), roughness=0.86)
+  | flat()
+  | group("visual")
+
+label_band = box(w * 0.56, d * 0.26, 0.04, z0=h - 0.01)
+  | move(0, 0.3, 0)
+  | mat("cover_band", color=(0.88, 0.91, 0.87), roughness=0.75)
+  | flat()
+  | group("visual")
+
+# --- Low-poly wall collider (chamfered arcade prism) ---
+col_wall = box(w, d, col_h, z0=col_z0)
+  | bevel(vertical, 0.45, segs=1)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")

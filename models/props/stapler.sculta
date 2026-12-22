@@ -1,0 +1,57 @@
+# Desk Run placeholder prop: Classic weighted desktop stapler (~16.8 x 5.0 x 5.6 cm -> 12.6 x 3.8 x 4.2 m)
+# Multi-part visual (base, anvil, hinge, rail, angled arm, striker cap) backed by 1 single chamfered prism collider.
+
+len_s = 12.6
+w = 3.8
+h = 4.2
+col_z0 = -0.52
+col_h = h - col_z0
+
+# --- Visual placeholder ---
+base_plate = box(len_s, w, 0.72, z0=0)
+  | bevel(vertical, 0.25, segs=1)
+  | mat("base_dark", color=(0.17, 0.20, 0.25), roughness=0.68)
+  | flat()
+  | group("visual")
+
+anvil = box(2.2, w * 0.52, 0.12, z0=0.68)
+  | move(-len_s * 0.36, 0, 0)
+  | mat("metal_silver", color=(0.81, 0.84, 0.89), metallic=0.80, roughness=0.28)
+  | flat()
+  | group("visual")
+
+hinge = box(2.4, w * 0.76, 2.2, z0=0.35)
+  | move(len_s * 0.36, 0, 0)
+  | mat("hinge_dark", color=(0.17, 0.20, 0.25), roughness=0.68)
+  | flat()
+  | group("visual")
+
+rail = box(len_s * 0.74, w * 0.56, 0.90)
+  | rot(0, 3.44, 0)
+  | move(-0.2, 0, 1.85)
+  | mat("rail_metal", color=(0.81, 0.84, 0.89), metallic=0.80, roughness=0.28)
+  | flat()
+  | group("visual")
+
+arm = box(len_s * 0.92, w * 0.82, 1.55)
+  | bevel(vertical, 0.25, segs=1)
+  | rot(0, 4.01, 0)
+  | move(-0.25, 0, 2.85)
+  | mat("tint_arm", color=(0.78, 0.29, 0.27), metallic=0.16, roughness=0.45)
+  | flat()
+  | group("visual")
+
+nose_cap = box(2.8, w * 0.84, 0.42)
+  | bevel(vertical, 0.20, segs=1)
+  | rot(0, 4.01, 0)
+  | move(-len_s * 0.34, 0, 3.85)
+  | mat("cap_dark", color=(0.17, 0.20, 0.25), roughness=0.65)
+  | flat()
+  | group("visual")
+
+# --- Low-poly wall collider ---
+col_wall = box(len_s, w, col_h, z0=col_z0)
+  | bevel(vertical, 0.45, segs=1)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")

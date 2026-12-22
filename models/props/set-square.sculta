@@ -1,0 +1,41 @@
+# Desk Run placeholder prop: Drafting 30-60-90 set square (~15 x 10 x 0.35 cm -> 11.2 x 7.4 x 0.26 m)
+# Visual has triangular center cutout; ground collider is a solid beveled prism (zero snag!).
+
+legA = 11.2
+legB = 7.4
+h = 0.26
+
+# Outer right triangle vertices in Sculta XY (mapped from Three.js XZ via sy = -lz)
+x0 = -legA * 0.35
+x1 = legA * 0.65
+y0 = legB * 0.35
+y1 = -legB * 0.65
+
+# --- Visual placeholder (translucent blue plastic with triangular cutout) ---
+_outer = [(x0, y0), (x0, y1), (x1, y0)]
+_hole = [
+  (-legA * 0.17, -legB * 0.28),
+  ( legA * 0.26,  legB * 0.17),
+  (-legA * 0.17,  legB * 0.17),
+]
+# Wait: verify hole coordinates match original deskProps.ts:
+# Original hole in Shape (x, sy): (-legA*0.17, legB*0.17), (legA*0.26, legB*0.17), (-legA*0.17, -legB*0.28)
+triangle = extrude2d(_outer, 0.0, h, holes=[_hole])
+  | mat("acrylic", color=(0.81, 0.89, 0.96), alpha=0.86, roughness=0.38, metallic=0.08)
+  | flat()
+  | group("visual")
+
+# --- Low-poly solid ground-bump collider (NO cutout so wheels never snag!) ---
+cx = (x0 + x0 + x1) / 3.0
+cy = (y0 + y1 + y0) / 3.0
+ins = 0.84
+col_ground = loft([
+  (0.0, [(x0, y0), (x0, y1), (x1, y0)]),
+  (h, [
+    (cx + (x0 - cx) * ins, cy + (y0 - cy) * ins),
+    (cx + (x0 - cx) * ins, cy + (y1 - cy) * ins),
+    (cx + (x1 - cx) * ins, cy + (y0 - cy) * ins),
+  ]),
+]) | mat("collider_ground", color=(0.20, 0.92, 0.85), alpha=0.25)
+  | flat()
+  | group("collider/ground")

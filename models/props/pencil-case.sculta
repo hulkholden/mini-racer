@@ -1,0 +1,38 @@
+# Desk Run placeholder prop: Hard-shell tin pencil case (~18.4 x 6.4 x 2.9 cm -> 4.8 x 13.8 x 2.15 m)
+
+w = 4.8
+d = 13.8
+h = 2.15
+col_z0 = -0.52
+col_h = 3.32
+
+# --- Visual placeholder ---
+case_body = box(w, d, h, z0=0)
+  | bevel(vertical, 0.35, segs=1)
+  | mat("tint_body", color=(0.34, 0.49, 0.66), metallic=0.28, roughness=0.45)
+  | flat()
+  | group("visual")
+
+lid_seam = box(w + 0.08, d + 0.08, 0.12, z0=h * 0.66 - 0.06)
+  | bevel(vertical, 0.35, segs=1)
+  | mat("seam_dark", color=(0.13, 0.17, 0.22), roughness=0.65)
+  | flat()
+  | group("visual")
+
+clasp = box(0.28, 1.45, 0.55, z0=h * 0.66 - 0.275)
+  | move(w * 0.5 + 0.06, 0, 0)
+  | mat("clasp_metal", color=(0.83, 0.87, 0.91), metallic=0.78, roughness=0.28)
+  | flat()
+  | group("visual")
+
+top_badge = box(w * 0.52, d * 0.42, 0.04, z0=h - 0.01)
+  | mat("badge", color=(0.86, 0.90, 0.95), roughness=0.52)
+  | flat()
+  | group("visual")
+
+# --- Low-poly wall collider ---
+col_wall = box(w, d, col_h, z0=col_z0)
+  | bevel(vertical, 0.60, segs=1)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")

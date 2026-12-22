@@ -1,0 +1,55 @@
+# Desk Run placeholder prop: Standard #2 hexagonal pencil (~17.5 cm -> 13.2 x 1.2 x 0.32 m)
+# Multi-part visual (hex shaft, wood cone, lead tip, ferrule, eraser) + 12-tri beveled ground bar.
+
+len_p = 13.2
+w = 1.2
+h = 0.32
+r = 0.24
+body_len = len_p * 0.76
+tip_len = len_p * 0.14
+eraser_len = len_p * 0.10
+
+# --- Visual placeholder ---
+shaft = cyl(r, body_len, segs=6, axis=x)
+  | move(0, 0, r)
+  | mat("pencil_yellow", color=(0.95, 0.76, 0.27), roughness=0.62)
+  | flat()
+  | group("visual")
+
+# Cone points along +X (default cone base at -h/2, apex at +h/2 along Z -> rot(0, 90, 0) maps +Z to +X)
+wood_cone = cone(r, 0.001, tip_len, segs=6)
+  | rot(0, 90, 0)
+  | move(body_len * 0.5 + tip_len * 0.5, 0, r)
+  | mat("wood", color=(0.87, 0.76, 0.59), roughness=0.78)
+  | flat()
+  | group("visual")
+
+lead_tip = cone(r * 0.32, 0.001, tip_len * 0.35, segs=6)
+  | rot(0, 90, 0)
+  | move(body_len * 0.5 + tip_len * 0.86, 0, r)
+  | mat("graphite", color=(0.14, 0.15, 0.18), roughness=0.50)
+  | flat()
+  | group("visual")
+
+ferrule = cyl(r * 1.03, eraser_len * 0.45, segs=8, axis=x)
+  | move(-body_len * 0.5 - eraser_len * 0.22, 0, r)
+  | mat("ferrule", color=(0.76, 0.78, 0.82), metallic=0.65, roughness=0.35)
+  | flat()
+  | group("visual")
+
+end_eraser = cyl(r * 0.98, eraser_len * 0.65, segs=8, axis=x)
+  | move(-body_len * 0.5 - eraser_len * 0.75, 0, r)
+  | mat("eraser_pink", color=(0.89, 0.51, 0.55), roughness=0.85)
+  | flat()
+  | group("visual")
+
+# --- Low-poly beveled bar ground-bump collider (12 tris) ---
+hl = len_p * 0.5
+hw = w * 0.5
+ht = w * 0.42 * 0.5
+col_ground = loft([
+  (0.0, [(-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw)]),
+  (h,   [(-hl, -ht), (hl, -ht), (hl, ht), (-hl, ht)]),
+]) | mat("collider_ground", color=(0.20, 0.92, 0.85), alpha=0.25)
+  | flat()
+  | group("collider/ground")

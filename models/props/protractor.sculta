@@ -1,0 +1,39 @@
+# Desk Run placeholder prop: Semicircular school protractor (~11.5 cm dia -> r=4.3 m, h=0.24 m)
+# Visual has semicircular center cutout; ground collider is a solid 8-seg beveled prism (zero snag!).
+
+r = 4.3
+h = 0.24
+y_off = -r * 0.35
+
+# --- Visual placeholder ---
+_arc_n = 14
+_outer_vis = [(r * cos(pi * i / _arc_n), r * sin(pi * i / _arc_n) + y_off) for i in range(_arc_n + 1)]
+_r_in = r * 0.56
+_hole_n = 10
+_hole_vis = [
+  (_r_in * cos(pi - pi * i / _hole_n), max(0.5, _r_in * sin(pi - pi * i / _hole_n)) + y_off)
+  for i in range(_hole_n + 1)
+]
+
+protractor = extrude2d(_outer_vis, 0.0, h, holes=[_hole_vis])
+  | mat("acrylic", color=(0.85, 0.93, 0.95), alpha=0.84, roughness=0.35, metallic=0.10)
+  | flat()
+  | group("visual")
+
+# --- Low-poly solid ground-bump collider (8-segment beveled semicircle, NO hole) ---
+_col_n = 8
+_outer_col = [(r * cos(pi * i / _col_n), r * sin(pi * i / _col_n) + y_off) for i in range(_col_n + 1)]
+_mx = sum([p_x for p_x in [r * cos(pi * i / _col_n) for i in range(_col_n + 1)]]) / (_col_n + 1)
+_my = sum([p_y for p_y in [r * sin(pi * i / _col_n) + y_off for i in range(_col_n + 1)]]) / (_col_n + 1)
+_ins = 0.86
+_inner_col = [
+  (_mx + (r * cos(pi * i / _col_n) - _mx) * _ins, _my + (r * sin(pi * i / _col_n) + y_off - _my) * _ins)
+  for i in range(_col_n + 1)
+]
+
+col_ground = loft([
+  (0.0, _outer_col),
+  (h,   _inner_col),
+]) | mat("collider_ground", color=(0.20, 0.92, 0.85), alpha=0.25)
+  | flat()
+  | group("collider/ground")

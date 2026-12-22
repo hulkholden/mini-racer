@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { ArcadeCarPhysics } from '../physics/arcadeCarPhysics';
+import type { TrackPropAssetStats } from '../track/trackTypes';
 
 /**
  * Live Rapier physics debug overlay:
@@ -25,12 +26,19 @@ export class PhysicsDebugOverlay {
   private readonly driveArrow: THREE.ArrowHelper;
 
   private readonly panelEl: HTMLElement;
+  private readonly propAssetStats?: TrackPropAssetStats;
   private visible = false;
 
   private readonly tmpDir = new THREE.Vector3();
 
-  constructor(panelEl: HTMLElement, wallVertices: Float32Array, wallIndices: Uint32Array) {
+  constructor(
+    panelEl: HTMLElement,
+    wallVertices: Float32Array,
+    wallIndices: Uint32Array,
+    propAssetStats?: TrackPropAssetStats,
+  ) {
     this.panelEl = panelEl;
+    this.propAssetStats = propAssetStats;
     this.group.visible = false;
 
     // 1. Live Rapier world.debugRender() lines (car roundCuboid, ramp, walls, ground)
@@ -156,7 +164,7 @@ export class PhysicsDebugOverlay {
       }
 
       // Skip wall segments here since wallHighlightLines already draws them cleanly in magenta
-      const isWallEdge = (y0 < -0.5 || y1 < -0.5 || y0 > 2.2 || y1 > 2.2);
+      const isWallEdge = y0 <= -0.45 || y1 <= -0.45 || y0 > 2.2 || y1 > 2.2;
       if (isWallEdge) continue;
 
       keptVerts.push(x0, y0 + 0.02, z0, x1, y1 + 0.02, z1);
@@ -248,10 +256,17 @@ export class PhysicsDebugOverlay {
       ? `(${dbg.wallNormal.x.toFixed(2)}, ${dbg.wallNormal.z.toFixed(2)})`
       : '--';
 
+    const propStatsRow = this.propAssetStats
+      ? `<div class="dbg-row"><span>Props (Vis/Col)</span><span>${this.propAssetStats.visualTriangles.toLocaleString()} / ${(
+          this.propAssetStats.wallColliderTriangles + this.propAssetStats.groundColliderTriangles
+        ).toLocaleString()} tris (${this.propAssetStats.propCount})</span></div>`
+      : '';
+
     this.panelEl.innerHTML = `
       <div class="dbg-title">PHYSICS DEBUG (P)</div>
       <div class="dbg-row"><span>Hull</span><span>roundCylinder r=0.76 h=0.48</span></div>
       <div class="dbg-row"><span>Wall Mesh</span><span>${this.hasWalls ? 'Vertical trimesh (magenta)' : 'None (open edges)'}</span></div>
+      ${propStatsRow}
       <div class="dbg-row"><span>Wall Slide</span><span class="${activeWall ? 'dbg-hot' : ''}">${contactText}</span></div>
       <div class="dbg-row"><span>Wall Normal</span><span>${normalText}</span></div>
       <div class="dbg-row"><span>Grounded</span><span>${dbg.groundedCount}/4 wheels</span></div>

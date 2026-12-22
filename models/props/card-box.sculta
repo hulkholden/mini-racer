@@ -1,0 +1,30 @@
+# Desk Run placeholder prop: Chunky school index-card / chalk box (~12.8 x 8.5 x 3.6 cm -> 9.6 x 6.4 x 2.7 m)
+
+w = 9.6
+d = 6.4
+h = 2.7
+col_z0 = -0.52
+col_h = 3.32
+
+# --- Visual placeholder ---
+card_box = box(w, d, h, z0=0)
+  | mat("tint_body", color=(0.85, 0.64, 0.36), roughness=0.75)
+  | flat()
+  | group("visual")
+
+lid_seam = box(w + 0.08, d + 0.08, 0.10, z0=h * 0.74 - 0.05)
+  | mat("seam_dark", color=(0.23, 0.17, 0.10), roughness=0.80)
+  | flat()
+  | group("visual")
+
+label_card = box(w * 0.48, d * 0.38, 0.04, z0=h - 0.01)
+  | mat("label_card", color=(0.95, 0.93, 0.87), roughness=0.80)
+  | flat()
+  | group("visual")
+
+# --- Low-poly wall collider ---
+col_wall = box(w, d, col_h, z0=col_z0)
+  | bevel(vertical, 0.40, segs=1)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")
