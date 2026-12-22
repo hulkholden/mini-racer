@@ -351,10 +351,12 @@ body {
 }
 
 .foreground-title {
+  flex: 1 1 280px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: min(680px, 72vw);
+  max-width: 680px;
 }
 
 .title-meta {
@@ -402,11 +404,144 @@ body {
     0 14px 32px rgba(0, 0, 0, 0.65);
 }
 
+.selector-right {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.car-stats-card {
+  --car-accent: var(--accent);
+  width: min(310px, 100%);
+  padding: 13px 16px 14px;
+  border-radius: var(--radius);
+  background: rgba(14, 18, 26, 0.8);
+  border: 1px solid var(--border-card);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+}
+
+.car-stats-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 9px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.car-stats-title {
+  font-family:
+    'Arial Black',
+    'Avenir Next Condensed',
+    system-ui,
+    sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: 0.14em;
+  color: rgba(244, 246, 251, 0.86);
+}
+
+.car-top-speed-pill {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 200, 71, 0.16);
+  border: 1px solid rgba(255, 200, 71, 0.45);
+}
+
+.car-stats-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.car-stat-row {
+  display: grid;
+  grid-template-columns: 74px 1fr 28px;
+  align-items: center;
+  gap: 10px;
+}
+
+.car-stat-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.car-stat-bar {
+  --stat-bar-transition: inline-size 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  display: block;
+  width: 100%;
+  height: 9px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+  transform: skewX(-12deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .car-stat-bar {
+    --stat-bar-transition: none;
+  }
+}
+
+.car-stat-bar::-webkit-progress-bar {
+  background: transparent;
+}
+
+.car-stat-bar::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--car-accent), var(--accent-gold));
+  border-radius: 3px;
+  transition: var(--stat-bar-transition);
+}
+
+.car-stat-bar::-moz-progress-bar {
+  background: linear-gradient(90deg, var(--car-accent), var(--accent-gold));
+  border-radius: 3px;
+  transition: var(--stat-bar-transition);
+}
+
+.car-stat-value {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text-main);
+  text-align: right;
+}
+
 .selector-cta {
   display: flex;
   align-items: center;
   gap: 12px;
   pointer-events: auto;
+}
+
+@media (max-width: 780px) {
+  .selector-right {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .car-stats-card {
+    width: 100%;
+  }
+
+  .selector-cta {
+    justify-content: flex-end;
+  }
 }
 
 .hud {

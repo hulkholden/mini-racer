@@ -1,4 +1,4 @@
-import type { PhysicsParams } from '../types';
+import { DEFAULT_PHYSICS_PARAMS, type PhysicsParams } from '../types';
 
 export interface CarDefinition {
   readonly id: string;
@@ -9,6 +9,21 @@ export interface CarDefinition {
   readonly accentColor: string;
   /** Optional per-car handling overrides (used when adding distinct vehicle classes later). */
   readonly physicsOverrides?: Partial<PhysicsParams>;
+}
+
+export type CarStatId = 'speed' | 'accel' | 'grip' | 'handling' | 'drift';
+
+export interface CarStatItem {
+  readonly id: CarStatId;
+  readonly label: string;
+  /** Normalized 5..100 arcade stat rating for display bars. */
+  readonly rating: number;
+  readonly ariaValueText: string;
+}
+
+export interface CarStatSummary {
+  readonly topSpeedKmh: number;
+  readonly items: readonly CarStatItem[];
 }
 
 /**
@@ -113,4 +128,65 @@ export const CAR_CATALOG: readonly CarDefinition[] = [
 
 export function getCarById(id: string): CarDefinition {
   return CAR_CATALOG.find((c) => c.id === id) ?? CAR_CATALOG[0]!;
+}
+
+export function getCarPhysicsParams(car: CarDefinition): PhysicsParams {
+  return {
+    ...DEFAULT_PHYSICS_PARAMS,
+    ...car.physicsOverrides,
+  };
+}
+
+function toStatRating(value: number, min: number, max: number): number {
+  const normalized = (value - min) / (max - min);
+  return Math.round(Math.max(5, Math.min(100, normalized * 100)));
+}
+
+export function getCarStats(car: CarDefinition): CarStatSummary {
+  const params = getCarPhysicsParams(car);
+  const topSpeedKmh = Math.round(params.maxSpeed * 3.6);
+  const speed = toStatRating(params.maxSpeed, 22, 32);
+  const accel = toStatRating(params.engineAccel, 27, 43);
+  const grip = toStatRating(params.lateralGrip, 9.0, 15.5);
+  const handling = toStatRating(params.steerRate, 2.5, 3.35);
+
+  const driftSlide = (4.8 - params.driftGrip) / 1.75;
+  const driftTurn = (params.driftSteerBoost - 1.2) / 0.25;
+  const drift = toStatRating((driftSlide + driftTurn) * 0.5, 0, 1);
+
+  return {
+    topSpeedKmh,
+    items: [
+      {
+        id: 'speed',
+        label: 'TOP SPEED',
+        rating: speed,
+        ariaValueText: `${speed} out of 100 (${topSpeedKmh} km/h)`,
+      },
+      {
+        id: 'accel',
+        label: 'ACCEL',
+        rating: accel,
+        ariaValueText: `${accel} out of 100`,
+      },
+      {
+        id: 'grip',
+        label: 'GRIP',
+        rating: grip,
+        ariaValueText: `${grip} out of 100`,
+      },
+      {
+        id: 'handling',
+        label: 'HANDLING',
+        rating: handling,
+        ariaValueText: `${handling} out of 100`,
+      },
+      {
+        id: 'drift',
+        label: 'DRIFT',
+        rating: drift,
+        ariaValueText: `${drift} out of 100`,
+      },
+    ],
+  };
 }
