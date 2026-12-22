@@ -86,9 +86,70 @@
           <div class="accent-bar" id="car-accent-bar"></div>
         </div>
 
-        <div class="selector-cta">
-          <button type="button" class="arcade-btn" id="btn-car-to-level">LEVELS →</button>
-          <button type="button" class="arcade-btn primary" id="btn-car-confirm">RACE!</button>
+        <div class="selector-right">
+          <aside class="car-stats-card" id="car-stats-card" aria-label="Vehicle specifications">
+            <div class="car-stats-header">
+              <span class="car-stats-title">VEHICLE SPECS</span>
+              <span class="car-top-speed-pill mono" id="car-top-speed">104 KM/H</span>
+            </div>
+            <ul class="car-stats-list">
+              <li class="car-stat-row">
+                <label class="car-stat-label" for="car-stat-speed">TOP SPEED</label>
+                <progress
+                  class="car-stat-bar"
+                  id="car-stat-speed"
+                  value="70"
+                  max="100"
+                ></progress>
+                <span class="car-stat-value mono" id="car-stat-speed-val">70</span>
+              </li>
+              <li class="car-stat-row">
+                <label class="car-stat-label" for="car-stat-accel">ACCEL</label>
+                <progress
+                  class="car-stat-bar"
+                  id="car-stat-accel"
+                  value="44"
+                  max="100"
+                ></progress>
+                <span class="car-stat-value mono" id="car-stat-accel-val">44</span>
+              </li>
+              <li class="car-stat-row">
+                <label class="car-stat-label" for="car-stat-grip">GRIP</label>
+                <progress
+                  class="car-stat-bar"
+                  id="car-stat-grip"
+                  value="54"
+                  max="100"
+                ></progress>
+                <span class="car-stat-value mono" id="car-stat-grip-val">54</span>
+              </li>
+              <li class="car-stat-row">
+                <label class="car-stat-label" for="car-stat-handling">HANDLING</label>
+                <progress
+                  class="car-stat-bar"
+                  id="car-stat-handling"
+                  value="53"
+                  max="100"
+                ></progress>
+                <span class="car-stat-value mono" id="car-stat-handling-val">53</span>
+              </li>
+              <li class="car-stat-row">
+                <label class="car-stat-label" for="car-stat-drift">DRIFT</label>
+                <progress
+                  class="car-stat-bar"
+                  id="car-stat-drift"
+                  value="47"
+                  max="100"
+                ></progress>
+                <span class="car-stat-value mono" id="car-stat-drift-val">47</span>
+              </li>
+            </ul>
+          </aside>
+
+          <div class="selector-cta">
+            <button type="button" class="arcade-btn" id="btn-car-to-level">LEVELS →</button>
+            <button type="button" class="arcade-btn primary" id="btn-car-confirm">RACE!</button>
+          </div>
         </div>
       </div>
     </section>

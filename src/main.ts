@@ -7,7 +7,14 @@ import {
   type PhysicsParams,
 } from './types';
 import type { BuiltTrack, TrackSpawn } from './track/trackTypes';
-import { CAR_CATALOG, getCarById, type CarDefinition } from './data/cars';
+import {
+  CAR_CATALOG,
+  getCarById,
+  getCarPhysicsParams,
+  getCarStats,
+  type CarDefinition,
+  type CarStatId,
+} from './data/cars';
 import { LEVEL_CATALOG, type LevelDefinition } from './data/levels';
 import {
   createCarRig,
@@ -53,6 +60,30 @@ async function bootstrap(): Promise<void> {
   const carSubtitleEl = document.getElementById('car-subtitle')!;
   const carNameEl = document.getElementById('car-name')!;
   const carAccentBarEl = document.getElementById('car-accent-bar') as HTMLElement;
+  const carStatsCardEl = document.getElementById('car-stats-card') as HTMLElement;
+  const carTopSpeedEl = document.getElementById('car-top-speed')!;
+  const carStatEls: Record<CarStatId, { bar: HTMLProgressElement; val: HTMLElement }> = {
+    speed: {
+      bar: document.getElementById('car-stat-speed') as HTMLProgressElement,
+      val: document.getElementById('car-stat-speed-val')!,
+    },
+    accel: {
+      bar: document.getElementById('car-stat-accel') as HTMLProgressElement,
+      val: document.getElementById('car-stat-accel-val')!,
+    },
+    grip: {
+      bar: document.getElementById('car-stat-grip') as HTMLProgressElement,
+      val: document.getElementById('car-stat-grip-val')!,
+    },
+    handling: {
+      bar: document.getElementById('car-stat-handling') as HTMLProgressElement,
+      val: document.getElementById('car-stat-handling-val')!,
+    },
+    drift: {
+      bar: document.getElementById('car-stat-drift') as HTMLProgressElement,
+      val: document.getElementById('car-stat-drift-val')!,
+    },
+  };
 
   const btnLevelBack = document.getElementById('btn-level-back')!;
   const btnLevelPrev = document.getElementById('btn-level-prev')!;
@@ -343,7 +374,7 @@ async function bootstrap(): Promise<void> {
     carShowroom.setCar(activeCarTemplate);
 
     // Apply car-specific physics overrides if provided
-    Object.assign(physicsParams, DEFAULT_PHYSICS_PARAMS, car.physicsOverrides ?? {});
+    Object.assign(physicsParams, getCarPhysicsParams(car));
 
     // Rebuild player visual rig cleanly
     skidMarks.endAll();
@@ -404,6 +435,16 @@ async function bootstrap(): Promise<void> {
     carSubtitleEl.textContent = car.subtitle;
     carNameEl.textContent = car.name;
     carAccentBarEl.style.background = `linear-gradient(90deg, ${car.accentColor}, #ffc847)`;
+
+    const carStats = getCarStats(car);
+    carStatsCardEl.style.setProperty('--car-accent', car.accentColor);
+    carTopSpeedEl.textContent = `${carStats.topSpeedKmh} KM/H`;
+    for (const stat of carStats.items) {
+      const el = carStatEls[stat.id];
+      el.bar.value = stat.rating;
+      el.bar.setAttribute('aria-valuetext', stat.ariaValueText);
+      el.val.textContent = String(stat.rating);
+    }
 
     levelIndexEl.textContent = formatIndex(selectedLevelIndex, LEVEL_CATALOG.length);
     levelSubtitleEl.textContent = level.subtitle;
