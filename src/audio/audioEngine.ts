@@ -17,7 +17,12 @@ const MIN_INTERVAL_MS: Partial<Record<SfxId, number>> = {
   horn: 140,
   'countdown-pip': 120,
   'countdown-go': 200,
+  'ui-tick': 35,
+  'ui-confirm': 70,
+  'ui-back': 70,
 };
+
+const MAX_PENDING_ONESHOT_AGE_MS = 400;
 
 export interface CarAudioFrame {
   speedRatio: number; // 0..1+
@@ -36,7 +41,9 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private rawFiles: Map<string, ArrayBuffer> | null = null;
+  private preloadPromise: Promise<void> | null = null;
   private readonly buffers = new Map<SfxId, AudioBuffer[]>();
+  private readonly decodingIds = new Map<SfxId, Promise<AudioBuffer[] | null>>();
   private readonly lastVariant = new Map<SfxId, number>();
   private readonly lastPlayMs = new Map<SfxId, number>();
 
@@ -71,6 +78,10 @@ export class AudioEngine {
     return this.muted;
   }
 
+  get isUnlocked(): boolean {
+    return this.ctx !== null && this.ctx.state === 'running';
+  }
+
   setMuted(m: boolean): void {
     this.muted = m;
     try {
@@ -89,18 +100,22 @@ export class AudioEngine {
   }
 
   /** Fetches the packed binary SFX bundle immediately so RAM is warm before user gesture. */
-  async preload(bundleUrl = './assets/sfx-bundle.bin'): Promise<void> {
-    try {
-      const res = await fetch(bundleUrl);
-      if (!res.ok) return;
-      const buf = await res.arrayBuffer();
-      this.rawFiles = unpackSfxBundle(buf);
-      if (this.ctx && !this.decodeStarted) {
-        void this.decodeAll();
+  preload(bundleUrl = './assets/sfx-bundle.bin'): Promise<void> {
+    if (this.preloadPromise) return this.preloadPromise;
+    this.preloadPromise = (async () => {
+      try {
+        const res = await fetch(bundleUrl);
+        if (!res.ok) return;
+        const buf = await res.arrayBuffer();
+        this.rawFiles = unpackSfxBundle(buf);
+        if (this.ctx && !this.decodeStarted) {
+          void this.decodeAll();
+        }
+      } catch (err) {
+        console.warn('SFX preload skipped:', err);
       }
-    } catch (err) {
-      console.warn('SFX preload skipped:', err);
-    }
+    })();
+    return this.preloadPromise;
   }
 
   /** Unlocks/creates the Web Audio context on first user input (keyboard, pointer, or button). */
@@ -121,29 +136,45 @@ export class AudioEngine {
     }
   }
 
+  private decodeId(id: SfxId): Promise<AudioBuffer[] | null> {
+    const existing = this.buffers.get(id);
+    if (existing && existing.length > 0) return Promise.resolve(existing);
+
+    const inflight = this.decodingIds.get(id);
+    if (inflight) return inflight;
+
+    if (!this.ctx || !this.rawFiles) return Promise.resolve(null);
+
+    const task = (async () => {
+      const fileNames = getSfxVariantFilenames(id);
+      const decoded: AudioBuffer[] = [];
+      for (const file of fileNames) {
+        const raw = this.rawFiles?.get(file);
+        if (!raw || !this.ctx) continue;
+        try {
+          const buf = await this.ctx.decodeAudioData(raw.slice(0));
+          decoded.push(buf);
+        } catch (err) {
+          console.warn(`Failed decoding ${file}:`, err);
+        }
+      }
+      if (decoded.length > 0) {
+        this.buffers.set(id, decoded);
+        return decoded;
+      }
+      return null;
+    })();
+
+    this.decodingIds.set(id, task);
+    void task.finally(() => this.decodingIds.delete(id));
+    return task;
+  }
+
   private async decodeAll(): Promise<void> {
     if (!this.ctx || !this.rawFiles || this.decodeStarted) return;
     this.decodeStarted = true;
 
-    await Promise.all(
-      SFX_ASSET_IDS.map(async (id) => {
-        const fileNames = getSfxVariantFilenames(id);
-        const decoded: AudioBuffer[] = [];
-        for (const file of fileNames) {
-          const raw = this.rawFiles?.get(file);
-          if (!raw || !this.ctx) continue;
-          try {
-            const buf = await this.ctx.decodeAudioData(raw.slice(0));
-            decoded.push(buf);
-          } catch (err) {
-            console.warn(`Failed decoding ${file}:`, err);
-          }
-        }
-        if (decoded.length > 0) {
-          this.buffers.set(id, decoded);
-        }
-      }),
-    );
+    await Promise.all(SFX_ASSET_IDS.map((id) => this.decodeId(id)));
 
     this.startContinuousLoops();
   }
@@ -261,24 +292,20 @@ export class AudioEngine {
     }
   }
 
-  /** Plays a one-shot SFX with non-repeating variant selection, cooldown, and optional gain/pitch scaling. */
-  playOneShot(id: SfxId, options?: { gainScale?: number; pitchScale?: number }): void {
-    if (!this.ctx || !this.masterGain || this.muted) return;
-    const list = this.buffers.get(id);
-    if (!list || list.length === 0) return;
-
-    const nowMs = performance.now();
-    const minGap = MIN_INTERVAL_MS[id] ?? 60;
-    const prevMs = this.lastPlayMs.get(id) ?? -Infinity;
-    if (nowMs - prevMs < minGap) return;
-    this.lastPlayMs.set(id, nowMs);
+  private triggerBuffer(
+    id: SfxId,
+    list: AudioBuffer[],
+    options?: { gainScale?: number; pitchScale?: number },
+  ): void {
+    if (!this.ctx || !this.masterGain || this.muted || list.length === 0) return;
 
     const idx = pickNextVariantIndex(list.length, this.lastVariant.get(id));
     this.lastVariant.set(id, idx);
 
     const entry = SFX_CATALOG[id];
+    const buf = list[idx]!;
     const src = this.ctx.createBufferSource();
-    src.buffer = list[idx]!;
+    src.buffer = buf;
 
     const jitter = entry.pitchJitter > 0 ? (Math.random() * 2 - 1) * entry.pitchJitter : 0;
     src.playbackRate.value = (options?.pitchScale ?? 1) + jitter;
@@ -288,7 +315,52 @@ export class AudioEngine {
 
     src.connect(gain);
     gain.connect(this.masterGain);
-    src.start();
+
+    const offset = entry.trimStartSec
+      ? Math.min(entry.trimStartSec, Math.max(0, buf.duration - 0.01))
+      : 0;
+    src.start(0, offset);
+  }
+
+  private async playOneShotWhenReady(
+    id: SfxId,
+    options: { gainScale?: number; pitchScale?: number } | undefined,
+    queuedAtMs: number,
+  ): Promise<void> {
+    if (this.preloadPromise && !this.rawFiles) {
+      await this.preloadPromise;
+    }
+    if (!this.ctx || this.muted) return;
+    if (this.ctx.state === 'suspended') {
+      try {
+        await this.ctx.resume();
+      } catch {
+        return;
+      }
+    }
+    const list = await this.decodeId(id);
+    if (!list || this.muted) return;
+    if (performance.now() - queuedAtMs > MAX_PENDING_ONESHOT_AGE_MS) return;
+    this.triggerBuffer(id, list, options);
+  }
+
+  /** Plays a one-shot SFX with non-repeating variant selection, cooldown, and optional gain/pitch scaling. */
+  playOneShot(id: SfxId, options?: { gainScale?: number; pitchScale?: number }): void {
+    if (!this.ctx || !this.masterGain || this.muted) return;
+
+    const nowMs = performance.now();
+    const minGap = MIN_INTERVAL_MS[id] ?? 60;
+    const prevMs = this.lastPlayMs.get(id) ?? -Infinity;
+    if (nowMs - prevMs < minGap) return;
+    this.lastPlayMs.set(id, nowMs);
+
+    const list = this.buffers.get(id);
+    if (list && list.length > 0 && this.ctx.state === 'running') {
+      this.triggerBuffer(id, list, options);
+      return;
+    }
+
+    void this.playOneShotWhenReady(id, options, nowMs);
   }
 
   playWallBump(impactSpeed: number): void {
@@ -319,6 +391,29 @@ export class AudioEngine {
 
   playCountdownPip(isGo: boolean): void {
     this.playOneShot(isGo ? 'countdown-go' : 'countdown-pip');
+  }
+
+  /** Plays a subtle tactile mechanical "snick" for cycling cars/levels or moving menu selection. */
+  playUiTick(direction = 0, options?: { gainScale?: number }): void {
+    const pitchScale = direction > 0 ? 1.03 : direction < 0 ? 0.97 : 1;
+    this.playOneShot('ui-tick', {
+      gainScale: options?.gainScale ?? 1,
+      pitchScale,
+    });
+  }
+
+  /** Plays a snappy confirmation chime for selecting menu actions (Race, Select Car, Select Level). */
+  playUiConfirm(emphasis: 'default' | 'primary' = 'default'): void {
+    if (emphasis === 'primary') {
+      this.playOneShot('ui-confirm', { gainScale: 1.08, pitchScale: 1.05 });
+    } else {
+      this.playOneShot('ui-confirm');
+    }
+  }
+
+  /** Plays a soft muted tap when navigating back to the menu. */
+  playUiBack(): void {
+    this.playOneShot('ui-back');
   }
 
   dispose(): void {

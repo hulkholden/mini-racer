@@ -153,6 +153,36 @@
           "bytes": 10448
         }
       ]
+    },
+    "ui-tick": {
+      "file": "ui-tick.mp3",
+      "flowId": "QQVERUouYjb2bwhZ8q3a",
+      "nodeId": "Oj14h5wqN2RIqML4FFCw",
+      "sessionId": "FMC1nGwDGnfjlk1FFOrH",
+      "generationId": "lWchLVtYeDBRZ5WifEhR",
+      "durationSecs": 0.48,
+      "prompt": "Subtle crisp mechanical micro-switch snick click, tiny tactile plastic detent tick, ultra-short light dry UI click, single quiet snap, close-mic, dry",
+      "bytes": 8776
+    },
+    "ui-confirm": {
+      "file": "ui-confirm.mp3",
+      "flowId": "QQVERUouYjb2bwhZ8q3a",
+      "nodeId": "gMhhtgmi7b2ElTrpg0BP",
+      "sessionId": "Y5GUHdEYnTKPfQXJ6OFD",
+      "generationId": "pA3XnQTMbGFj6uWdFtgA",
+      "durationSecs": 0.48,
+      "prompt": "Crisp cheerful arcade UI menu confirmation pop chime, short clean warm two-note ascending synth blip, snappy tactile button select, close-mic, dry",
+      "bytes": 8776
+    },
+    "ui-back": {
+      "file": "ui-back.mp3",
+      "flowId": "QQVERUouYjb2bwhZ8q3a",
+      "nodeId": "gONQdYXy6NqeTrUtQw0m",
+      "sessionId": "SMRtFknwVQbKP5BBV2a0",
+      "generationId": "guhOCgvq5BuOhj3wzMVr",
+      "durationSecs": 0.48,
+      "prompt": "Soft subtle arcade UI menu back click, gentle muted short descending woody pop, quiet clean cancel tap, close-mic, dry",
+      "bytes": 8776
     }
   }
 }

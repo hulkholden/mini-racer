@@ -176,8 +176,7 @@ body {
     box-shadow 0.08s ease;
 }
 
-.arcade-btn:hover,
-.arcade-btn.is-selected {
+.arcade-btn:hover {
   background: rgba(34, 42, 60, 0.94);
   border-color: var(--accent-gold);
   transform: skewX(-8deg) translateX(6px) translateY(-1px);
@@ -186,9 +185,21 @@ body {
     0 0 18px rgba(255, 200, 71, 0.3);
 }
 
-.arcade-btn.is-selected::before {
-  content: '▸ ';
-  color: var(--accent-gold);
+.menu-actions .arcade-btn:not(.is-selected):hover {
+  background: rgba(16, 20, 30, 0.8);
+  border-color: rgba(255, 255, 255, 0.24);
+  transform: skewX(-8deg);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.42);
+}
+
+.arcade-btn.is-selected {
+  background: linear-gradient(135deg, #ff695e 0%, #ed382e 100%);
+  border-color: #ffe394;
+  transform: skewX(-8deg) translateX(6px) translateY(-1px);
+  box-shadow:
+    0 8px 0 #8a1812,
+    0 14px 32px rgba(255, 77, 66, 0.58),
+    0 0 22px rgba(255, 200, 71, 0.4);
 }
 
 .arcade-btn:focus-visible {
@@ -201,6 +212,11 @@ body {
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.42);
 }
 
+.arcade-btn.is-selected:active {
+  transform: skewX(-8deg) translateX(6px) translateY(2px);
+  box-shadow: 0 3px 0 #8a1812;
+}
+
 .arcade-btn.primary {
   background: linear-gradient(135deg, #ff5447 0%, #e02d24 100%);
   border-color: #ffd166;
@@ -209,14 +225,23 @@ body {
     0 10px 26px rgba(255, 77, 66, 0.45);
 }
 
-.arcade-btn.primary:hover,
-.arcade-btn.primary.is-selected {
+.arcade-btn.primary:hover {
   background: linear-gradient(135deg, #ff695e 0%, #ed382e 100%);
   border-color: #ffe394;
   box-shadow:
     0 8px 0 #8a1812,
     0 14px 32px rgba(255, 77, 66, 0.58),
     0 0 22px rgba(255, 200, 71, 0.4);
+}
+
+.arcade-btn.primary:active {
+  box-shadow: 0 3px 0 #8a1812;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcade-btn {
+    transition: none;
+  }
 }
 
 .arcade-btn.small {
