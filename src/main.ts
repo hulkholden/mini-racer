@@ -486,6 +486,7 @@ async function bootstrap(): Promise<void> {
 
   const startRace = (): void => {
     audio.unlock();
+    audio.playUiConfirm('primary');
     skidMarks.clear();
     syncGhostsForActiveLevel();
     resetCar(true);
@@ -495,6 +496,12 @@ async function bootstrap(): Promise<void> {
     playerRig.root.position.set(p.px, p.py, p.pz);
     playerRig.root.quaternion.set(p.qx, p.qy, p.qz, p.qw);
     dynamicCamera.snapTo(track.spawn.position, cameraParams);
+  };
+
+  const returnToHomeMenu = (): void => {
+    audio.unlock();
+    audio.playUiBack();
+    setScreen('home');
   };
 
   const startRaceCountdown = (): void => {
@@ -534,7 +541,7 @@ async function bootstrap(): Promise<void> {
   const cycleCar = (delta: number): void => {
     audio.unlock();
     selectedCarIndex = (selectedCarIndex + delta + CAR_CATALOG.length) % CAR_CATALOG.length;
-    audio.playCountdownPip(false);
+    audio.playUiTick(delta);
     void applySelectedCar(CAR_CATALOG[selectedCarIndex]!);
     carShowroom.triggerPop();
     renderMenuMetadata();
@@ -544,15 +551,18 @@ async function bootstrap(): Promise<void> {
     audio.unlock();
     selectedLevelIndex =
       (selectedLevelIndex + delta + LEVEL_CATALOG.length) % LEVEL_CATALOG.length;
-    audio.playCountdownPip(false);
+    audio.playUiTick(delta);
     void applySelectedLevel(LEVEL_CATALOG[selectedLevelIndex]!);
     renderMenuMetadata();
   };
 
   const toggleAudio = (): void => {
     audio.unlock();
-    audio.toggleMute();
+    const muted = audio.toggleMute();
     updateAudioHud();
+    if (!muted) {
+      audio.playUiTick();
+    }
   };
 
   const toggleGhosts = (): void => {
@@ -580,7 +590,12 @@ async function bootstrap(): Promise<void> {
     });
   };
   homeMenuButtons.forEach((btn, i) => {
-    btn.addEventListener('pointerenter', () => updateHomeMenuSelection(i));
+    btn.addEventListener('pointerenter', () => {
+      if (i !== homeMenuIdx && audio.isUnlocked) {
+        audio.playUiTick(i > homeMenuIdx ? 1 : -1, { gainScale: 0.55 });
+      }
+      updateHomeMenuSelection(i);
+    });
     btn.addEventListener('focus', () => updateHomeMenuSelection(i));
   });
   updateHomeMenuSelection(0);
@@ -592,20 +607,26 @@ async function bootstrap(): Promise<void> {
   });
   btnHomeCar.addEventListener('click', () => {
     audio.unlock();
+    audio.playUiConfirm();
     setScreen('car-select');
     carShowroom.triggerPop();
     btnHomeCar.blur();
   });
   btnHomeLevel.addEventListener('click', () => {
     audio.unlock();
+    audio.playUiConfirm();
     setScreen('level-select');
     btnHomeLevel.blur();
   });
 
-  btnCarBack.addEventListener('click', () => setScreen('home'));
+  btnCarBack.addEventListener('click', () => returnToHomeMenu());
   btnCarPrev.addEventListener('click', () => cycleCar(-1));
   btnCarNext.addEventListener('click', () => cycleCar(1));
-  btnCarToLevel.addEventListener('click', () => setScreen('level-select'));
+  btnCarToLevel.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiConfirm();
+    setScreen('level-select');
+  });
   btnCarConfirm.addEventListener('click', () => startRace());
   btnCarHonk.addEventListener('click', () => {
     audio.unlock();
@@ -613,10 +634,12 @@ async function bootstrap(): Promise<void> {
     carShowroom.triggerPop();
   });
 
-  btnLevelBack.addEventListener('click', () => setScreen('home'));
+  btnLevelBack.addEventListener('click', () => returnToHomeMenu());
   btnLevelPrev.addEventListener('click', () => cycleLevel(-1));
   btnLevelNext.addEventListener('click', () => cycleLevel(1));
   btnLevelToCar.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiConfirm();
     setScreen('car-select');
     carShowroom.triggerPop();
   });
@@ -624,7 +647,7 @@ async function bootstrap(): Promise<void> {
 
   // Racing HUD button bindings
   btnMenu.addEventListener('click', () => {
-    setScreen('home');
+    returnToHomeMenu();
     btnMenu.blur();
   });
   btnRaceStart.addEventListener('click', () => {
@@ -636,14 +659,20 @@ async function bootstrap(): Promise<void> {
     btnToggleAudio.blur();
   });
   btnReset.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
     resetCar();
     btnReset.blur();
   });
   btnToggleGhosts.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
     toggleGhosts();
     btnToggleGhosts.blur();
   });
   btnClearGhosts.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
     ghostPlayer.clearAll();
     lapTracker.setBestTime(null);
     hudBest.textContent = formatLapTime(null);
@@ -652,10 +681,14 @@ async function bootstrap(): Promise<void> {
     btnClearGhosts.blur();
   });
   btnToggleDebug.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
     toggleDebug();
     btnToggleDebug.blur();
   });
   btnTune.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
     toggleTune();
     btnTune.blur();
   });
@@ -668,7 +701,7 @@ async function bootstrap(): Promise<void> {
     onToggleMute: toggleAudio,
     onStartCountdown: startRaceCountdown,
     onToggleDebug: toggleDebug,
-    onMenu: () => setScreen('home'),
+    onMenu: () => returnToHomeMenu(),
     onAnyGesture: () => audio.unlock(),
   });
 
@@ -694,11 +727,11 @@ async function bootstrap(): Promise<void> {
       if (e.code === 'ArrowDown' || e.code === 'KeyS') {
         audio.unlock();
         updateHomeMenuSelection(homeMenuIdx + 1);
-        audio.playOneShot('countdown-pip', { gainScale: 0.35, pitchScale: 1.12 });
+        audio.playUiTick(1);
       } else if (e.code === 'ArrowUp' || e.code === 'KeyW') {
         audio.unlock();
         updateHomeMenuSelection(homeMenuIdx - 1);
-        audio.playOneShot('countdown-pip', { gainScale: 0.35, pitchScale: 1.12 });
+        audio.playUiTick(-1);
       } else if (e.code === 'Enter' || e.code === 'Space') {
         homeMenuButtons[homeMenuIdx]?.click();
       }
@@ -716,7 +749,7 @@ async function bootstrap(): Promise<void> {
       } else if (e.code === 'Enter') {
         startRace();
       } else if (e.code === 'Escape') {
-        setScreen('home');
+        returnToHomeMenu();
       }
       return;
     }
@@ -728,7 +761,7 @@ async function bootstrap(): Promise<void> {
       } else if (e.code === 'Enter') {
         startRace();
       } else if (e.code === 'Escape') {
-        setScreen('home');
+        returnToHomeMenu();
       }
     }
   };

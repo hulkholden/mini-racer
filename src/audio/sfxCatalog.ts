@@ -8,11 +8,14 @@ export const SFX_ASSET_IDS = [
   'countdown-pip',
   'countdown-go',
   'horn',
+  'ui-tick',
+  'ui-confirm',
+  'ui-back',
 ] as const;
 
 export type SfxId = (typeof SFX_ASSET_IDS)[number];
 
-export type SfxCategory = 'Engine' | 'Tires' | 'Impacts' | 'Countdown' | 'Fun';
+export type SfxCategory = 'Engine' | 'Tires' | 'Impacts' | 'Countdown' | 'Fun' | 'UI';
 
 export interface SfxCatalogEntry {
   readonly id: SfxId;
@@ -23,6 +26,7 @@ export interface SfxCatalogEntry {
   readonly variantCount: number;
   readonly defaultGain: number;
   readonly pitchJitter: number;
+  readonly trimStartSec?: number;
 }
 
 export const SFX_CATALOG: Readonly<Record<SfxId, SfxCatalogEntry>> = {
@@ -115,6 +119,37 @@ export const SFX_CATALOG: Readonly<Record<SfxId, SfxCatalogEntry>> = {
     variantCount: 1,
     defaultGain: 0.72,
     pitchJitter: 0.04,
+  },
+  'ui-tick': {
+    id: 'ui-tick',
+    label: 'UI Snick Tick',
+    category: 'UI',
+    description: 'Subtle crisp mechanical micro-switch snick for cycling cars, levels, and menu items',
+    loop: false,
+    variantCount: 1,
+    defaultGain: 0.52,
+    pitchJitter: 0.035,
+    trimStartSec: 0.048,
+  },
+  'ui-confirm': {
+    id: 'ui-confirm',
+    label: 'UI Confirm',
+    category: 'UI',
+    description: 'Snappy cheerful two-note arcade confirmation pop for selecting Race, Car, or Level',
+    loop: false,
+    variantCount: 1,
+    defaultGain: 0.42,
+    pitchJitter: 0,
+  },
+  'ui-back': {
+    id: 'ui-back',
+    label: 'UI Back',
+    category: 'UI',
+    description: 'Soft muted woody tap for returning to the menu',
+    loop: false,
+    variantCount: 1,
+    defaultGain: 0.65,
+    pitchJitter: 0.02,
   },
 };
 
