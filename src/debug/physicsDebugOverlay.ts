@@ -14,7 +14,8 @@ export class PhysicsDebugOverlay {
 
   private readonly rapierLines: THREE.LineSegments;
   private readonly rapierGeo: THREE.BufferGeometry;
-  private readonly wallHighlightLines: THREE.LineSegments;
+  private readonly wallHighlightLines: THREE.LineSegments | null;
+  private readonly hasWalls: boolean;
   private readonly rayLines: THREE.LineSegments;
   private readonly rayPosArr = new Float32Array(4 * 2 * 3);
   private readonly rayColArr = new Float32Array(4 * 2 * 3);
@@ -46,20 +47,25 @@ export class PhysicsDebugOverlay {
     this.group.add(this.rapierLines);
 
     // 2. Highlighted wireframe specifically for the Rapier wall trimesh collider (bright magenta)
-    const wallTriGeo = new THREE.BufferGeometry();
-    wallTriGeo.setAttribute('position', new THREE.BufferAttribute(wallVertices, 3));
-    wallTriGeo.setIndex(new THREE.BufferAttribute(wallIndices, 1));
-    const wallWireGeo = new THREE.WireframeGeometry(wallTriGeo);
-    wallTriGeo.dispose();
-    const wallWireMat = new THREE.LineBasicMaterial({
-      color: 0xff3df0,
-      transparent: true,
-      opacity: 0.75,
-      depthTest: true,
-    });
-    this.wallHighlightLines = new THREE.LineSegments(wallWireGeo, wallWireMat);
-    this.wallHighlightLines.renderOrder = 11;
-    this.group.add(this.wallHighlightLines);
+    this.hasWalls = wallVertices.length > 0 && wallIndices.length > 0;
+    if (this.hasWalls) {
+      const wallTriGeo = new THREE.BufferGeometry();
+      wallTriGeo.setAttribute('position', new THREE.BufferAttribute(wallVertices, 3));
+      wallTriGeo.setIndex(new THREE.BufferAttribute(wallIndices, 1));
+      const wallWireGeo = new THREE.WireframeGeometry(wallTriGeo);
+      wallTriGeo.dispose();
+      const wallWireMat = new THREE.LineBasicMaterial({
+        color: 0xff3df0,
+        transparent: true,
+        opacity: 0.75,
+        depthTest: true,
+      });
+      this.wallHighlightLines = new THREE.LineSegments(wallWireGeo, wallWireMat);
+      this.wallHighlightLines.renderOrder = 11;
+      this.group.add(this.wallHighlightLines);
+    } else {
+      this.wallHighlightLines = null;
+    }
 
     // 3. 4-wheel suspension rays
     const rayGeo = new THREE.BufferGeometry();
@@ -245,7 +251,7 @@ export class PhysicsDebugOverlay {
     this.panelEl.innerHTML = `
       <div class="dbg-title">PHYSICS DEBUG (P)</div>
       <div class="dbg-row"><span>Hull</span><span>roundCylinder r=0.76 h=0.48</span></div>
-      <div class="dbg-row"><span>Wall Mesh</span><span>Vertical trimesh (magenta)</span></div>
+      <div class="dbg-row"><span>Wall Mesh</span><span>${this.hasWalls ? 'Vertical trimesh (magenta)' : 'None (open edges)'}</span></div>
       <div class="dbg-row"><span>Wall Slide</span><span class="${activeWall ? 'dbg-hot' : ''}">${contactText}</span></div>
       <div class="dbg-row"><span>Wall Normal</span><span>${normalText}</span></div>
       <div class="dbg-row"><span>Grounded</span><span>${dbg.groundedCount}/4 wheels</span></div>

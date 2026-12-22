@@ -11,7 +11,7 @@ export class LevelPreviewCamera {
   private readonly lookTarget = new THREE.Vector3();
 
   constructor(aspect: number) {
-    this.camera = new THREE.PerspectiveCamera(44, aspect, 0.5, 320);
+    this.camera = new THREE.PerspectiveCamera(44, aspect, 0.5, 460);
   }
 
   resize(aspect: number): void {
