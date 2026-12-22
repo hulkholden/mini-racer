@@ -96,10 +96,10 @@ export const CAR_CATALOG: readonly CarDefinition[] = [
     },
   },
   {
-    id: 'waymo',
-    name: 'WAYMO',
+    id: 'self-driving-car',
+    name: 'SELF-DRIVING CAR',
     subtitle: 'AUTONOMOUS LIDAR CRUISER',
-    assetUrl: './assets/waymo.glb',
+    assetUrl: './assets/self-driving-car.glb',
     rideHeightOffset: 0.5,
     accentColor: '#00d48f',
     physicsOverrides: {
