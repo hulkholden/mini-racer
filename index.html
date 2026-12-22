@@ -160,6 +160,10 @@
             <span class="label">LAST</span>
             <span class="value mono muted" id="hud-last">--:--.--</span>
           </div>
+          <div class="metric-row">
+            <span class="label">CP</span>
+            <span class="value mono" id="hud-cp">0 / 0</span>
+          </div>
         </div>
 
         <div class="card status-card">
@@ -167,6 +171,7 @@
             <span class="pill" id="hud-ghost-count">Ghosts: 0</span>
             <span class="pill status-pill" id="hud-airborne" hidden>AIR!</span>
             <span class="pill drift-pill" id="hud-drift" hidden>DRIFT</span>
+            <span class="pill offtrack-pill" id="hud-offtrack" hidden>OFF TRACK</span>
           </div>
           <div class="action-row">
             <button type="button" class="btn" id="btn-menu" title="Return to Main Menu (Esc)">
@@ -233,6 +238,10 @@
     </div>
 
     <div class="countdown-banner" id="countdown-banner" hidden>3</div>
+    <div class="checkpoint-warning" id="checkpoint-warning" hidden>
+      <span class="cp-warn-badge">!</span>
+      <span id="checkpoint-warning-text">MISSED CHECKPOINT — FOLLOW ARROW</span>
+    </div>
     <div class="toast" id="toast" hidden></div>
 
     <script type="module" src="./src/main.ts"></script>

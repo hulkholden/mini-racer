@@ -18,6 +18,7 @@ export interface CarTelemetry {
   grounded: boolean;
   drifting: boolean;
   braking: boolean;
+  offTrack: number; // 0..1 off-track drag intensity
   steerAngle: number;
   wheelSpin: number;
   rearWheelWorldPositions: [THREE.Vector3, THREE.Vector3];
@@ -58,7 +59,7 @@ export class ArcadeCarPhysics {
   readonly carBody: RAPIER.RigidBody;
   private readonly carCollider: RAPIER.Collider;
   private readonly groundCollider: RAPIER.Collider;
-  private readonly wallCollider: RAPIER.Collider;
+  private readonly wallCollider: RAPIER.Collider | null;
   private readonly groundOnlyFilter: (collider: RAPIER.Collider) => boolean;
   private readonly spawn: TrackSpawn;
 
@@ -67,6 +68,7 @@ export class ArcadeCarPhysics {
   private grounded = false;
   private drifting = false;
   private braking = false;
+  private offTrack = 0;
   private forwardSpeed = 0;
   private lateralSpeed = 0;
   private wasTouchingWall = false;
@@ -122,7 +124,7 @@ export class ArcadeCarPhysics {
     carBody: RAPIER.RigidBody,
     carCollider: RAPIER.Collider,
     groundCollider: RAPIER.Collider,
-    wallCollider: RAPIER.Collider,
+    wallCollider: RAPIER.Collider | null,
     spawn: TrackSpawn,
   ) {
     this.world = world;
@@ -160,18 +162,21 @@ export class ArcadeCarPhysics {
       .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Min);
     const groundCollider = world.createCollider(groundDesc, groundBody);
 
-    // Static raised arcade walls: zero friction & zero Rapier restitution so cars glide cleanly
-    // without catching on triangle seams; crisp one-shot bounce is handled by our arcade resolver.
-    const wallBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-    const wallDesc = RAPIER.ColliderDesc.trimesh(
-      colliderData.wallVertices,
-      colliderData.wallIndices,
-    )
-      .setFriction(0.0)
-      .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
-      .setRestitution(0.0)
-      .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Min);
-    const wallCollider = world.createCollider(wallDesc, wallBody);
+    // Static raised arcade walls (optional — open-edge tracks have empty wall geometry).
+    // Zero friction & zero Rapier restitution so cars glide cleanly without catching on seams.
+    let wallCollider: RAPIER.Collider | null = null;
+    if (colliderData.wallVertices.length > 0 && colliderData.wallIndices.length > 0) {
+      const wallBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+      const wallDesc = RAPIER.ColliderDesc.trimesh(
+        colliderData.wallVertices,
+        colliderData.wallIndices,
+      )
+        .setFriction(0.0)
+        .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setRestitution(0.0)
+        .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Min);
+      wallCollider = world.createCollider(wallDesc, wallBody);
+    }
 
     // Dynamic car rigid body with CoM centered at local (0,0,0) and heavily rounded pill-like hull
     const spawnQuat = new THREE.Quaternion().setFromAxisAngle(
@@ -203,14 +208,12 @@ export class ArcadeCarPhysics {
   }
 
   reset(): void {
-    const q = new THREE.Quaternion().setFromAxisAngle(
-      new THREE.Vector3(0, 1, 0),
-      this.spawn.headingYaw,
-    );
-    this.carBody.setTranslation(
-      { x: this.spawn.position.x, y: this.spawn.position.y, z: this.spawn.position.z },
-      true,
-    );
+    this.teleportTo(this.spawn.position, this.spawn.headingYaw);
+  }
+
+  teleportTo(position: THREE.Vector3, headingYaw: number): void {
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), headingYaw);
+    this.carBody.setTranslation({ x: position.x, y: position.y, z: position.z }, true);
     this.carBody.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
     this.carBody.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.carBody.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -219,6 +222,7 @@ export class ArcadeCarPhysics {
     this.grounded = false;
     this.drifting = false;
     this.braking = false;
+    this.offTrack = 0;
     this.forwardSpeed = 0;
     this.lateralSpeed = 0;
     this.wasTouchingWall = false;
@@ -243,6 +247,15 @@ export class ArcadeCarPhysics {
     outNormal: THREE.Vector3,
     recordDebug = false,
   ): boolean {
+    if (!this.wallCollider) {
+      if (recordDebug) {
+        this.dbgWallContactCount = 0;
+        this.dbgWallMinDist = 0;
+        this.dbgWallFlipped = false;
+      }
+      return false;
+    }
+
     let nx = 0;
     let nz = 0;
     let count = 0;
@@ -289,10 +302,11 @@ export class ArcadeCarPhysics {
     return true;
   }
 
-  step(input: CarInput, params: PhysicsParams): void {
+  step(input: CarInput, params: PhysicsParams, offTrackFactor = 0): void {
     Object.assign(this.prevPose, this.currPose);
     this.lastWallImpactSpeed = 0;
     this.lastLandingIntensity = 0;
+    const clampedOffTrack = Math.max(0, Math.min(1, offTrackFactor));
 
     this.world.gravity = { x: 0, y: -params.gravity, z: 0 };
 
@@ -476,6 +490,12 @@ export class ArcadeCarPhysics {
     let nextYawRate = yawRateCurrent;
 
     if (this.grounded) {
+      this.offTrack = clampedOffTrack;
+      const offTrack = clampedOffTrack;
+      // Off-track surface cap: ~52% of normal max speed when fully outside the chalk outline
+      const effectiveMaxSpeed = params.maxSpeed * THREE.MathUtils.lerp(1.0, 0.52, offTrack);
+      const offTrackTorqueMult = THREE.MathUtils.lerp(1.0, 0.72, offTrack);
+
       // Longitudinal acceleration / braking / reverse
       let accel = 0;
       if (input.hold) {
@@ -484,11 +504,10 @@ export class ArcadeCarPhysics {
       } else if (input.throttle > 0.01) {
         if (vFwd < -0.6) {
           accel = params.brakeDecel * input.throttle;
-        } else {
-          const speedRatio = Math.max(0, Math.min(1, vFwd / params.maxSpeed));
+        } else if (vFwd <= effectiveMaxSpeed) {
+          const speedRatio = Math.max(0, Math.min(1, vFwd / Math.max(1, effectiveMaxSpeed)));
           const torqueCurve = 1.28 - 0.62 * speedRatio;
-          accel = params.engineAccel * torqueCurve * input.throttle;
-          if (vFwd >= params.maxSpeed) accel = 0;
+          accel = params.engineAccel * offTrackTorqueMult * torqueCurve * input.throttle;
         }
       } else if (input.brake > 0.01) {
         if (vFwd > 0.6) {
@@ -501,6 +520,13 @@ export class ArcadeCarPhysics {
       } else {
         const drag = Math.min(Math.abs(vFwd), params.coastDrag * FIXED_DT);
         accel = (-Math.sign(vFwd) * drag) / FIXED_DT;
+      }
+
+      // Smooth off-track scrub drag when carrying excess speed outside the chalk lines
+      if (!input.hold && offTrack > 0.01 && Math.abs(vFwd) > effectiveMaxSpeed) {
+        const excess = Math.abs(vFwd) - effectiveMaxSpeed;
+        const scrubDecel = Math.min(excess / FIXED_DT, (15.0 + excess * 1.35) * offTrack);
+        accel -= Math.sign(vFwd) * scrubDecel;
       }
 
       if (input.drift && Math.abs(vFwd) > 4.0) {
@@ -637,6 +663,7 @@ export class ArcadeCarPhysics {
 
       nextYawRate = yawRateCurrent + (targetYawRate - yawRateCurrent) * yawBlend;
     } else {
+      this.offTrack = 0;
       // Gentle midair yaw nudge
       nextYawRate = yawRateCurrent + (input.steer * 0.9 - yawRateCurrent) * (2.5 * FIXED_DT);
     }
@@ -718,13 +745,6 @@ export class ArcadeCarPhysics {
     if (hSpeed > hardCap) {
       const s = hardCap / hSpeed;
       this.carBody.setLinvel({ x: finalVel.x * s, y: finalVel.y, z: finalVel.z * s }, true);
-    }
-
-    // Safety net: auto-reset if car somehow escapes far below track
-    const postPos = this.carBody.translation();
-    if (postPos.y < -8) {
-      this.reset();
-      return;
     }
 
     Object.assign(this.currPose, this.capturePose());
@@ -829,6 +849,7 @@ export class ArcadeCarPhysics {
       grounded: this.grounded,
       drifting: this.drifting,
       braking: this.braking,
+      offTrack: this.offTrack,
       steerAngle: this.steerAngle,
       wheelSpin: this.wheelSpin,
       rearWheelWorldPositions: [this.rearLeftWorld.clone(), this.rearRightWorld.clone()],

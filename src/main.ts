@@ -6,7 +6,7 @@ import {
   type CameraParams,
   type PhysicsParams,
 } from './types';
-import type { BuiltTrack } from './track/trackTypes';
+import type { BuiltTrack, TrackSpawn } from './track/trackTypes';
 import { CAR_CATALOG, getCarById, type CarDefinition } from './data/cars';
 import { LEVEL_CATALOG, type LevelDefinition } from './data/levels';
 import {
@@ -21,6 +21,7 @@ import { DynamicOverheadCamera } from './camera/dynamicCamera';
 import { GhostRecorder, MultiGhostPlayer, peekBestLapForLevel } from './ghost/ghostSystem';
 import { InputManager } from './input/inputManager';
 import { formatLapTime, LapTracker } from './race/lapTracker';
+import { CheckpointGuide } from './race/checkpointGuide';
 import { mountTunePanel } from './ui/tunePanel';
 import { AudioEngine } from './audio/audioEngine';
 import { PhysicsDebugOverlay } from './debug/physicsDebugOverlay';
@@ -70,11 +71,13 @@ async function bootstrap(): Promise<void> {
   const hudTime = document.getElementById('hud-time')!;
   const hudBest = document.getElementById('hud-best')!;
   const hudLast = document.getElementById('hud-last')!;
+  const hudCp = document.getElementById('hud-cp')!;
   const hudSpeed = document.getElementById('hud-speed')!;
   const hudSpeedBar = document.getElementById('hud-speed-bar') as HTMLElement;
   const hudGhostCount = document.getElementById('hud-ghost-count')!;
   const hudAirborne = document.getElementById('hud-airborne')!;
   const hudDrift = document.getElementById('hud-drift')!;
+  const hudOffTrack = document.getElementById('hud-offtrack')!;
   const btnMenu = document.getElementById('btn-menu')!;
   const btnRaceStart = document.getElementById('btn-race-start')!;
   const btnToggleAudio = document.getElementById('btn-toggle-audio')!;
@@ -88,6 +91,8 @@ async function bootstrap(): Promise<void> {
   const tuneControls = document.getElementById('tune-controls')!;
   const btnTuneReset = document.getElementById('btn-tune-reset')!;
   const countdownBanner = document.getElementById('countdown-banner')!;
+  const checkpointWarningEl = document.getElementById('checkpoint-warning')!;
+  const checkpointWarningTextEl = document.getElementById('checkpoint-warning-text')!;
   const toastEl = document.getElementById('toast')!;
 
   let toastTimer: number | null = null;
@@ -120,7 +125,7 @@ async function bootstrap(): Promise<void> {
 
   const trackScene = new THREE.Scene();
   trackScene.background = new THREE.Color('#1c2633');
-  trackScene.fog = new THREE.Fog('#1c2633', 95, 220);
+  trackScene.fog = new THREE.Fog('#1c2633', 135, 320);
 
   const hemiLight = new THREE.HemisphereLight('#f2f6ff', '#2b3d32', 0.92);
   trackScene.add(hemiLight);
@@ -138,6 +143,17 @@ async function bootstrap(): Promise<void> {
   sunLight.shadow.camera.bottom = -d;
   sunLight.shadow.bias = -0.0005;
   trackScene.add(sunLight);
+
+  const updateTrackLighting = (built: BuiltTrack): void => {
+    const ext = built.shadowExtent ?? 64;
+    sunLight.position.set(ext * 0.44, ext * 0.88, ext * 0.41);
+    sunLight.shadow.camera.left = -ext;
+    sunLight.shadow.camera.right = ext;
+    sunLight.shadow.camera.top = ext;
+    sunLight.shadow.camera.bottom = -ext;
+    sunLight.shadow.camera.far = Math.max(150, ext * 2.6);
+    sunLight.shadow.camera.updateProjectionMatrix();
+  };
 
   // 2. Cameras & Car Showroom Scene
   const aspect = window.innerWidth / window.innerHeight;
@@ -182,6 +198,7 @@ async function bootstrap(): Promise<void> {
   let activeCarDef: CarDefinition = CAR_CATALOG[selectedCarIndex]!;
   let track: BuiltTrack = activeLevelDef.build();
   trackScene.add(track.group);
+  updateTrackLighting(track);
 
   let activeCarTemplate = await loadCarTemplateFor(activeCarDef);
   carShowroom.setCar(activeCarTemplate);
@@ -211,6 +228,8 @@ async function bootstrap(): Promise<void> {
   trackScene.add(physicsDebug.group);
 
   let lapTracker = new LapTracker(track.startGate, track.checkpoints);
+  const checkpointGuide = new CheckpointGuide();
+  trackScene.add(checkpointGuide.group);
   const ghostRecorder = new GhostRecorder();
   const ghostPlayer = new MultiGhostPlayer(
     activeCarTemplate,
@@ -231,6 +250,21 @@ async function bootstrap(): Promise<void> {
   let countdownTimers: number[] = [];
   let screen: AppScreen = 'home';
 
+  // Fall-off respawn state (used by open-edge tracks with drop-offs)
+  const lastSafePos = new THREE.Vector3().copy(track.spawn.position);
+  let respawnActive = false;
+  let respawnRemainingSec = 0;
+  let respawnTarget: TrackSpawn | null = null;
+
+  const clearRespawn = (): void => {
+    respawnActive = false;
+    respawnRemainingSec = 0;
+    respawnTarget = null;
+    if (screen === 'racing') {
+      playerRig.root.visible = true;
+    }
+  };
+
   const setCarDebugXray = (enabled: boolean): void => {
     playerRig.root.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -250,6 +284,18 @@ async function bootstrap(): Promise<void> {
     btnToggleGhosts.textContent = `Ghosts: ${ghostPlayer.isVisible ? 'ON' : 'OFF'}`;
   };
 
+  const updateCheckpointHud = (): void => {
+    hudCp.textContent = `${lapTracker.nextCheckpointIndex} / ${lapTracker.totalCheckpoints}`;
+    const missed = screen === 'racing' && lapTracker.missedCheckpoint;
+    hudCp.classList.toggle('warning', missed);
+    if (missed) {
+      checkpointWarningTextEl.textContent = `MISSED CHECKPOINT ${lapTracker.nextCheckpointIndex + 1} — FOLLOW ARROW`;
+      checkpointWarningEl.hidden = false;
+    } else {
+      checkpointWarningEl.hidden = true;
+    }
+  };
+
   const syncGhostsForActiveLevel = (): void => {
     ghostPlayer.setLevelId(activeLevelDef.id);
     const loaded = ghostPlayer.loadFromStorage();
@@ -258,6 +304,7 @@ async function bootstrap(): Promise<void> {
     hudBest.textContent = formatLapTime(lapTracker.bestLapSec);
     hudLast.textContent = formatLapTime(null);
     hudLap.textContent = '1';
+    updateCheckpointHud();
     updateGhostHud();
   };
   syncGhostsForActiveLevel();
@@ -272,11 +319,15 @@ async function bootstrap(): Promise<void> {
 
   const resetCar = (silent = false): void => {
     clearCountdown();
+    clearRespawn();
     physics.reset();
+    lastSafePos.copy(track.spawn.position);
     skidMarks.endAll();
     lastSkidSimTime = (simTick - 1) * FIXED_DT;
     ghostRecorder.reset();
     lapTracker.reset(simTick, track.spawn.position);
+    checkpointGuide.hide();
+    updateCheckpointHud();
     dynamicCamera.snapTo(track.spawn.position, cameraParams);
     wasBraking = false;
     if (!silent) showToast('Reset to Start Line', 1200);
@@ -317,6 +368,7 @@ async function bootstrap(): Promise<void> {
     track.dispose();
     track = level.build();
     trackScene.add(track.group);
+    updateTrackLighting(track);
 
     skidMarks.clear();
     const debugWasOn = physicsDebug.isVisible;
@@ -372,6 +424,9 @@ async function bootstrap(): Promise<void> {
 
     if (!isRacing) {
       clearCountdown();
+      clearRespawn();
+      checkpointGuide.hide();
+      checkpointWarningEl.hidden = true;
       skidMarks.endAll();
       tunePanel.hidden = true;
       debugPanel.hidden = true;
@@ -663,6 +718,8 @@ async function bootstrap(): Promise<void> {
   const skidPosePos = new THREE.Vector3();
   const skidPoseQuat = new THREE.Quaternion();
   const skidWheelOffset = new THREE.Vector3();
+  const zeroVec = new THREE.Vector3();
+  const respawnForward = new THREE.Vector3();
 
   const updateSkidMarksForPose = (
     pos: THREE.Vector3,
@@ -734,7 +791,32 @@ async function bootstrap(): Promise<void> {
       : input;
 
     while (accumulator >= FIXED_DT) {
-      physics.step(simInput, physicsParams);
+      if (respawnActive) {
+        simTick++;
+        respawnRemainingSec -= FIXED_DT;
+        if (lapTracker.lapStarted) {
+          ghostRecorder.recordTick(physics.currPose);
+        }
+        if (respawnRemainingSec <= 0 && respawnTarget) {
+          physics.teleportTo(respawnTarget.position, respawnTarget.headingYaw);
+          lapTracker.syncPosition(respawnTarget.position);
+          lastSafePos.copy(respawnTarget.position);
+          skidMarks.endAll();
+          lastSkidSimTime = (simTick - 1) * FIXED_DT;
+          wasBraking = false;
+          respawnActive = false;
+          respawnTarget = null;
+          playerRig.root.visible = true;
+          audio.playCountdownPip(false);
+        }
+        accumulator -= FIXED_DT;
+        continue;
+      }
+
+      const offTrackFactor = track.sampleOffTrack
+        ? track.sampleOffTrack(physics.currPose.px, physics.currPose.pz)
+        : 0;
+      physics.step(simInput, physicsParams, offTrackFactor);
       simTick++;
 
       const wallImpact = physics.consumeWallImpactSpeed();
@@ -748,8 +830,44 @@ async function bootstrap(): Promise<void> {
 
       tickPos.set(physics.currPose.px, physics.currPose.py, physics.currPose.pz);
 
+      const telem = physics.getTelemetry();
+      if (telem.grounded && tickPos.y >= -0.35) {
+        lastSafePos.copy(tickPos);
+      }
+
+      // Fall-off detection: respawn cleanly back on track after a short delay (or reset on closed tracks)
+      const fallY = track.fallResetY ?? -8;
+      if (tickPos.y < fallY) {
+        if (track.getRespawnPoint) {
+          respawnTarget = track.getRespawnPoint(lastSafePos, tickPos);
+          respawnRemainingSec = track.respawnDelaySec ?? 0.7;
+          respawnActive = true;
+          skidMarks.endAll();
+          wasBraking = false;
+          playerRig.root.visible = false;
+          showToast('OFF TRACK — RESPAWNING...', Math.round(respawnRemainingSec * 1000) + 250);
+          if (lapTracker.lapStarted) {
+            ghostRecorder.recordTick(physics.currPose);
+          }
+          accumulator -= FIXED_DT;
+          continue;
+        }
+        resetCar(true);
+        accumulator -= FIXED_DT;
+        continue;
+      }
+
       const wasStarted = lapTracker.lapStarted;
-      const completed = lapTracker.update(simTick, tickPos);
+      const lapUpdate = lapTracker.update(simTick, tickPos);
+      const completed = lapUpdate.completed;
+
+      if (lapUpdate.missedCheckpointNumber !== null) {
+        audio.playOneShot('countdown-pip', { gainScale: 0.72, pitchScale: 0.62 });
+      } else if (lapUpdate.missedCleared) {
+        audio.playOneShot('countdown-pip', { gainScale: 0.55, pitchScale: 1.35 });
+        showToast('Checkpoint Cleared!', 1400);
+      }
+      updateCheckpointHud();
 
       if (!wasStarted && lapTracker.lapStarted) {
         ghostRecorder.reset();
@@ -783,7 +901,6 @@ async function bootstrap(): Promise<void> {
         }
       }
 
-      const telem = physics.getTelemetry();
       if (telem.braking && !wasBraking && telem.grounded && telem.speed > 5.5) {
         audio.playBrake();
       }
@@ -809,6 +926,42 @@ async function bootstrap(): Promise<void> {
     }
 
     const alpha = accumulator / FIXED_DT;
+    const lapElapsedSec = lapTracker.getLapElapsedSec(simTick, alpha);
+    ghostPlayer.update(lapElapsedSec);
+
+    if (respawnActive && respawnTarget) {
+      checkpointGuide.update(
+        frameDt,
+        lapTracker.missedCheckpoint ? lapTracker.activeCheckpointGate : null,
+        respawnTarget.position,
+      );
+      respawnForward.set(-Math.sin(respawnTarget.headingYaw), 0, -Math.cos(respawnTarget.headingYaw));
+      dynamicCamera.update(
+        frameDt,
+        respawnTarget.position,
+        zeroVec,
+        respawnForward,
+        physicsParams.maxSpeed,
+        cameraParams,
+      );
+      audio.updateCarLoops(frameDt, {
+        speedRatio: 0,
+        throttle: 0,
+        grounded: false,
+        drifting: false,
+        lateralSpeed: 0,
+      });
+      skidMarks.commitGpuUpdates();
+      hudTime.textContent = formatLapTime(lapElapsedSec);
+      hudSpeed.textContent = '0';
+      hudSpeedBar.style.width = '0%';
+      hudAirborne.hidden = true;
+      hudDrift.hidden = true;
+      hudOffTrack.hidden = true;
+      renderer.render(trackScene, dynamicCamera.camera);
+      return;
+    }
+
     const anim = physics.getInterpolatedPose(alpha, interpPos, interpQuat);
     playerRig.root.position.copy(interpPos);
     playerRig.root.quaternion.copy(interpQuat);
@@ -836,9 +989,6 @@ async function bootstrap(): Promise<void> {
     );
     playerRig.setVisualPitchRoll(targetPitch, targetRoll);
 
-    const lapElapsedSec = lapTracker.getLapElapsedSec(simTick, alpha);
-    ghostPlayer.update(lapElapsedSec);
-
     physics.getVelocity(carVel);
     carForward.set(0, 0, -1).applyQuaternion(interpQuat).normalize();
     dynamicCamera.update(
@@ -859,6 +1009,11 @@ async function bootstrap(): Promise<void> {
     });
 
     physicsDebug.update(physics, interpPos);
+    checkpointGuide.update(
+      frameDt,
+      lapTracker.missedCheckpoint ? lapTracker.activeCheckpointGate : null,
+      interpPos,
+    );
 
     hudTime.textContent = formatLapTime(lapElapsedSec);
     const kmh = Math.round(telemetry.speed * 3.6);
@@ -866,6 +1021,7 @@ async function bootstrap(): Promise<void> {
     hudSpeedBar.style.width = `${Math.min(100, (telemetry.speed / physicsParams.maxSpeed) * 100)}%`;
     hudAirborne.hidden = telemetry.grounded || interpPos.y < 0.7;
     hudDrift.hidden = !telemetry.drifting;
+    hudOffTrack.hidden = !telemetry.grounded || telemetry.offTrack < 0.15;
 
     renderer.render(trackScene, dynamicCamera.camera);
   };
@@ -874,6 +1030,7 @@ async function bootstrap(): Promise<void> {
 
   window.addEventListener('beforeunload', () => {
     clearCountdown();
+    checkpointGuide.dispose();
     skidMarks.dispose();
     audio.dispose();
     inputManager.dispose();

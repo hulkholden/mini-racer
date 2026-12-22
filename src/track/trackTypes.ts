@@ -39,6 +39,16 @@ export interface BuiltTrack {
   previewCamera: TrackPreviewCameraConfig;
   sampleHeight: (x: number, z: number) => number;
   distanceToRoad: (x: number, z: number) => number;
+  /** Optional off-track factor at (x, z) in [0..1] (0 = inside road/chalk, 1 = fully off-track). */
+  sampleOffTrack?: (x: number, z: number) => number;
   roadHalfWidth: number;
+  /** Y coordinate below which a falling car triggers a respawn/reset (defaults to -8). */
+  fallResetY?: number;
+  /** Delay in seconds before placing the car back on track after falling off. */
+  respawnDelaySec?: number;
+  /** Computes a safe on-track respawn pose from the last grounded pose and fall position. */
+  getRespawnPoint?: (lastSafePos: THREE.Vector3, fallPos: THREE.Vector3) => TrackSpawn;
+  /** Half-extent for the directional sun shadow camera frustum (defaults to 64). */
+  shadowExtent?: number;
   dispose: () => void;
 }

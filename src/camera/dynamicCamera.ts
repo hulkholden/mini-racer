@@ -16,7 +16,7 @@ export class DynamicOverheadCamera {
   private initialized = false;
 
   constructor(aspect: number, params: CameraParams) {
-    this.camera = new THREE.PerspectiveCamera(42, aspect, 0.5, 260);
+    this.camera = new THREE.PerspectiveCamera(42, aspect, 0.5, 340);
     this.smoothHeight = params.minHeight;
   }
 
