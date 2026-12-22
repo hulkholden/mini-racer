@@ -61,6 +61,30 @@ const FOLDER_LEADIN_U = 0.45; // 4.3m gradual concave transition
 const FOLDER_SLOPE = 0.285; // tan(15.9 deg) -> lip height ~2.12m
 
 // Beveled ruler obstacles dropped across the track to bounce over
+// Hairpin #2 (inner west switchback on Desk 2) elevated whitebox plateau:
+// Climbing onto the plateau at full speed risks launching right off Desk 2 into the abyss!
+const PLATEAU_MIN_X = 7.0; // Perched 1.0m from Desk 2's inner abyss edge (x = +6.0)
+const PLATEAU_MAX_X = 24.5;
+const PLATEAU_MIN_Z = -19.0;
+const PLATEAU_MAX_Z = 17.0;
+const PLATEAU_HEIGHT = 1.85;
+const PLATEAU_ENTRY_START_X = 36.0; // Entry climb ramp on Switchback Leg 1 (heading -X)
+const PLATEAU_ENTRY_MIN_Z = -18.5;
+const PLATEAU_ENTRY_MAX_Z = -5.5;
+const PLATEAU_EXIT_END_X = 34.5; // Exit drop ramp on Switchback Leg 2 (heading +X)
+const PLATEAU_EXIT_MIN_Z = 3.5;
+const PLATEAU_EXIT_MAX_Z = 16.5;
+const PLATEAU_RAMP_APRON = 0.95;
+
+// Chunky two-tone desk eraser tucked inside Desk 1's final hairpin pocket (blocks corner-cutting to finish)
+const ERASER_CX = -68.2;
+const ERASER_CZ = 20.2;
+const ERASER_ANGLE = 0.25; // Follows the inner pocket contour cleanly outside the chalk lines
+const ERASER_WIDTH = 4.9; // Local X width
+const ERASER_LENGTH = 13.8; // Local Z length (plugs the full shortcut across the inner pocket)
+const ERASER_HEIGHT = 2.05;
+const ERASER_CHAMFER = 0.6;
+
 interface RulerObstacleSpec {
   cx: number;
   cz: number;
@@ -197,6 +221,59 @@ function sampleFolderRampHeight(x: number, z: number): number {
   return evalFolderRampHeightAtX(x);
 }
 
+/**
+ * Smooth S-ramp profile in [0..1] with zero-slope lead-in (`leadIn`), linear climb,
+ * and rounded crest (`crestOut`). Keeps bottom transitions snag-free while letting
+ * high-speed approaches catch air over the crest.
+ */
+function evalPlateauRampProfile(u: number, leadIn: number, crestOut: number): number {
+  if (u <= 0) return 0;
+  if (u >= 1) return 1;
+  const slope = 1 / (1 - 0.5 * (leadIn + crestOut));
+  const crestStart = 1 - crestOut;
+  if (u < leadIn) {
+    return (0.5 * slope * u * u) / leadIn;
+  }
+  if (u <= crestStart) {
+    return 0.5 * slope * leadIn + slope * (u - leadIn);
+  }
+  const rem = 1 - u;
+  return 1 - (0.5 * slope * rem * rem) / crestOut;
+}
+
+function samplePlateauHeight(x: number, z: number): number {
+  // Flat elevated hairpin plateau
+  if (
+    x >= PLATEAU_MIN_X &&
+    x <= PLATEAU_MAX_X &&
+    z >= PLATEAU_MIN_Z &&
+    z <= PLATEAU_MAX_Z
+  ) {
+    return PLATEAU_HEIGHT;
+  }
+  // Entry climb ramp (Switchback Leg 1: x = 36.0 -> 24.5)
+  if (
+    x > PLATEAU_MAX_X &&
+    x <= PLATEAU_ENTRY_START_X &&
+    z >= PLATEAU_ENTRY_MIN_Z &&
+    z <= PLATEAU_ENTRY_MAX_Z
+  ) {
+    const u = (PLATEAU_ENTRY_START_X - x) / (PLATEAU_ENTRY_START_X - PLATEAU_MAX_X);
+    return PLATEAU_HEIGHT * evalPlateauRampProfile(u, 0.3, 0.2);
+  }
+  // Exit drop ramp (Switchback Leg 2: x = 24.5 -> 34.5)
+  if (
+    x > PLATEAU_MAX_X &&
+    x <= PLATEAU_EXIT_END_X &&
+    z >= PLATEAU_EXIT_MIN_Z &&
+    z <= PLATEAU_EXIT_MAX_Z
+  ) {
+    const u = (PLATEAU_EXIT_END_X - x) / (PLATEAU_EXIT_END_X - PLATEAU_MAX_X);
+    return PLATEAU_HEIGHT * evalPlateauRampProfile(u, 0.35, 0.25);
+  }
+  return 0;
+}
+
 function sampleBridgeRulerHeight(x: number, z: number): number {
   let maxH = -Infinity;
   for (const r of BRIDGE_RULERS) {
@@ -246,6 +323,8 @@ function sampleDeskRunHeight(x: number, z: number): number {
   if (bridgeH > -Infinity) {
     y = Math.max(y, bridgeH);
   }
+  const plateauH = samplePlateauHeight(x, z);
+  if (plateauH > y) y = plateauH;
   const folderH = sampleFolderRampHeight(x, z);
   if (folderH > y) y = folderH;
   const obsH = sampleRulerObstacleHeight(x, z);
@@ -339,6 +418,8 @@ function buildCenterline(sampleCount = 560): CenterSample[] {
     if (z < -24 && x > -15.5 && x < 11.5) return false;
     // Folder jump & last ~28m of run-up -> walk back to give full acceleration run-up from rest!
     if (z > 24 && x > -8.5 && x < 38.0) return false;
+    // Steep entry/exit ramps of Hairpin #2 plateau -> respawn cleanly on flat pre-climb straight or flat plateau
+    if (x > 23.0 && x < 37.5 && z > -20 && z < 18) return false;
     // Avoid spawning perched directly on a beveled ruler obstacle
     for (const r of RULER_OBSTACLES) {
       if (Math.hypot(x - r.cx, z - r.cz) < 3.0) return false;
@@ -1056,6 +1137,452 @@ function buildFolderJumpRamp(collider: ColliderBuilder): THREE.Group {
 }
 
 /**
+ * Builds the elevated whitebox plateau + entry climb ramp + exit drop ramp on
+ * Desk 2's second hairpin (inner west switchback perched beside the abyss).
+ */
+function buildHairpinPlateau(
+  centerline: CenterSample[],
+  checkerTex: THREE.CanvasTexture,
+  collider: ColliderBuilder,
+): THREE.Group {
+  const group = new THREE.Group();
+
+  const cRoad = new THREE.Color('#ffffff');
+  const cPlateauSurround = new THREE.Color('#97a3b4'); // Slightly brighter whitebox deck so elevation pops
+  const cRampTint = new THREE.Color('#f7edd4'); // Subtle warm cue along the climb & drop slopes
+
+  const topMat = new THREE.MeshStandardMaterial({
+    map: checkerTex,
+    vertexColors: true,
+    roughness: 0.76,
+    metalness: 0.04,
+  });
+
+  const buildColorizedSurfaceGrid = (
+    x0: number,
+    x1: number,
+    z0: number,
+    z1: number,
+    nx: number,
+    nz: number,
+    evalY: (x: number) => number,
+    slopeTintStrength = 0,
+  ): THREE.Mesh => {
+    const vertCount = nx * nz;
+    const positions = new Float32Array(vertCount * 3);
+    const colors = new Float32Array(vertCount * 3);
+    const uvs = new Float32Array(vertCount * 2);
+
+    for (let iz = 0; iz < nz; iz++) {
+      const z = z0 + (iz / (nz - 1)) * (z1 - z0);
+      for (let ix = 0; ix < nx; ix++) {
+        const u = ix / (nx - 1);
+        const x = x0 + u * (x1 - x0);
+        const y = evalY(x);
+        const idx = iz * nx + ix;
+
+        positions[idx * 3] = x;
+        positions[idx * 3 + 1] = y + 0.004;
+        positions[idx * 3 + 2] = z;
+
+        uvs[idx * 2] = x / 20;
+        uvs[idx * 2 + 1] = z / 20;
+
+        const dist = distanceToCenterline(x, z, centerline);
+        let col = cPlateauSurround;
+        if (dist <= ROAD_HALF_WIDTH) {
+          col =
+            slopeTintStrength > 0
+              ? cRoad.clone().lerp(cRampTint, slopeTintStrength * Math.sin(u * Math.PI))
+              : cRoad;
+        } else if (dist <= ROAD_HALF_WIDTH + 0.55) {
+          const t = (dist - ROAD_HALF_WIDTH) / 0.55;
+          col = cRoad.clone().lerp(cPlateauSurround, t);
+        }
+
+        colors[idx * 3] = col.r;
+        colors[idx * 3 + 1] = col.g;
+        colors[idx * 3 + 2] = col.b;
+      }
+    }
+
+    const quadCount = (nx - 1) * (nz - 1);
+    const indices = new Uint32Array(quadCount * 6);
+    let ptr = 0;
+    for (let iz = 0; iz < nz - 1; iz++) {
+      for (let ix = 0; ix < nx - 1; ix++) {
+        const a = iz * nx + ix;
+        const b = a + 1;
+        const c = a + nx;
+        const d = c + 1;
+        indices[ptr++] = a;
+        indices[ptr++] = c;
+        indices[ptr++] = b;
+        indices[ptr++] = b;
+        indices[ptr++] = c;
+        indices[ptr++] = d;
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    geo.computeVertexNormals();
+
+    const mesh = new THREE.Mesh(geo, topMat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  };
+
+  // 1. Flat elevated plateau top (visual checkerboard + seam-free 2-tri collider)
+  const plateauTop = buildColorizedSurfaceGrid(
+    PLATEAU_MIN_X,
+    PLATEAU_MAX_X,
+    PLATEAU_MIN_Z,
+    PLATEAU_MAX_Z,
+    24,
+    46,
+    () => PLATEAU_HEIGHT,
+  );
+  group.add(plateauTop);
+
+  collider.pushQuad(
+    [PLATEAU_MIN_X, PLATEAU_HEIGHT, PLATEAU_MIN_Z],
+    [PLATEAU_MIN_X, PLATEAU_HEIGHT, PLATEAU_MAX_Z],
+    [PLATEAU_MAX_X, PLATEAU_HEIGHT, PLATEAU_MAX_Z],
+    [PLATEAU_MAX_X, PLATEAU_HEIGHT, PLATEAU_MIN_Z],
+  );
+  // Solid vertical sides around the plateau block so cars never clip inside
+  // West face (-X, facing abyss)
+  collider.pushQuad(
+    [PLATEAU_MIN_X, PLATEAU_HEIGHT, PLATEAU_MIN_Z],
+    [PLATEAU_MIN_X, 0, PLATEAU_MIN_Z],
+    [PLATEAU_MIN_X, 0, PLATEAU_MAX_Z],
+    [PLATEAU_MIN_X, PLATEAU_HEIGHT, PLATEAU_MAX_Z],
+  );
+  // North face (-Z)
+  collider.pushQuad(
+    [PLATEAU_MAX_X, PLATEAU_HEIGHT, PLATEAU_MIN_Z],
+    [PLATEAU_MAX_X, 0, PLATEAU_MIN_Z],
+    [PLATEAU_MIN_X, 0, PLATEAU_MIN_Z],
+    [PLATEAU_MIN_X, PLATEAU_HEIGHT, PLATEAU_MIN_Z],
+  );
+  // South face (+Z)
+  collider.pushQuad(
+    [PLATEAU_MIN_X, PLATEAU_HEIGHT, PLATEAU_MAX_Z],
+    [PLATEAU_MIN_X, 0, PLATEAU_MAX_Z],
+    [PLATEAU_MAX_X, 0, PLATEAU_MAX_Z],
+    [PLATEAU_MAX_X, PLATEAU_HEIGHT, PLATEAU_MAX_Z],
+  );
+  // Recessed inner east wall (+X) between the entry ramp (-5.5) and exit ramp (+3.5)
+  collider.pushQuad(
+    [PLATEAU_MAX_X, PLATEAU_HEIGHT, PLATEAU_EXIT_MIN_Z],
+    [PLATEAU_MAX_X, 0, PLATEAU_EXIT_MIN_Z],
+    [PLATEAU_MAX_X, 0, PLATEAU_ENTRY_MAX_Z],
+    [PLATEAU_MAX_X, PLATEAU_HEIGHT, PLATEAU_ENTRY_MAX_Z],
+  );
+
+  // Solid whitebox plateau body & top edge trim (recessed slightly below top mesh to avoid z-fighting)
+  const plateauW = PLATEAU_MAX_X - PLATEAU_MIN_X;
+  const plateauD = PLATEAU_MAX_Z - PLATEAU_MIN_Z;
+  const plateauCx = (PLATEAU_MIN_X + PLATEAU_MAX_X) * 0.5;
+  const plateauCz = (PLATEAU_MIN_Z + PLATEAU_MAX_Z) * 0.5;
+
+  const sideMat = new THREE.MeshStandardMaterial({
+    color: '#5b6778',
+    roughness: 0.72,
+    metalness: 0.06,
+  });
+  const bodyMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(plateauW, PLATEAU_HEIGHT - 0.015, plateauD),
+    sideMat,
+  );
+  bodyMesh.position.set(plateauCx, (PLATEAU_HEIGHT - 0.015) * 0.5, plateauCz);
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  group.add(bodyMesh);
+
+  // Crisp top-edge whitebox trim along the cliff-facing west, north, and south edges
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: '#d4dce6',
+    roughness: 0.58,
+    metalness: 0.05,
+  });
+  const trimH = 0.2;
+  const trimT = 0.14;
+  const westTrim = new THREE.Mesh(new THREE.BoxGeometry(trimT, trimH, plateauD + trimT * 2), trimMat);
+  westTrim.position.set(PLATEAU_MIN_X - trimT * 0.45, PLATEAU_HEIGHT - trimH * 0.5 - 0.01, plateauCz);
+  const northTrim = new THREE.Mesh(new THREE.BoxGeometry(plateauW, trimH, trimT), trimMat);
+  northTrim.position.set(plateauCx, PLATEAU_HEIGHT - trimH * 0.5 - 0.01, PLATEAU_MIN_Z - trimT * 0.45);
+  const southTrim = northTrim.clone();
+  southTrim.position.z = PLATEAU_MAX_Z + trimT * 0.45;
+  group.add(westTrim, northTrim, southTrim);
+
+  // Helper to build visual side walls for curved ramps
+  const rampSidePos: number[] = [];
+  const rampSideIdx: number[] = [];
+  const pushRampSideQuad = (
+    a: [number, number, number],
+    b: [number, number, number],
+    c: [number, number, number],
+    d: [number, number, number],
+  ) => {
+    const base = rampSidePos.length / 3;
+    rampSidePos.push(...a, ...b, ...c, ...d);
+    rampSideIdx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+
+  // 2. Entry climb ramp (Switchback Leg 1: x = 36.0 -> 24.5, z in [-18.5, -5.5])
+  const entrySegs = 20;
+  const evalEntryY = (x: number): number => {
+    const u = (PLATEAU_ENTRY_START_X - x) / (PLATEAU_ENTRY_START_X - PLATEAU_MAX_X);
+    return PLATEAU_HEIGHT * evalPlateauRampProfile(u, 0.3, 0.2);
+  };
+  group.add(
+    buildColorizedSurfaceGrid(
+      PLATEAU_MAX_X,
+      PLATEAU_ENTRY_START_X,
+      PLATEAU_ENTRY_MIN_Z,
+      PLATEAU_ENTRY_MAX_Z,
+      entrySegs + 1,
+      18,
+      evalEntryY,
+      0.38,
+    ),
+  );
+
+  for (let i = 0; i < entrySegs; i++) {
+    const u0 = i / entrySegs;
+    const u1 = (i + 1) / entrySegs;
+    const xa = PLATEAU_ENTRY_START_X - u0 * (PLATEAU_ENTRY_START_X - PLATEAU_MAX_X);
+    const xb = PLATEAU_ENTRY_START_X - u1 * (PLATEAU_ENTRY_START_X - PLATEAU_MAX_X);
+    const ya = evalEntryY(xa);
+    const yb = evalEntryY(xb);
+    const z0 = PLATEAU_ENTRY_MIN_Z;
+    const z1 = PLATEAU_ENTRY_MAX_Z;
+
+    // Top drivable surface (+Y, +X)
+    collider.pushQuad([xa, ya, z0], [xb, yb, z0], [xb, yb, z1], [xa, ya, z1]);
+    // Smooth beveled collider side aprons so off-center cars glide up instead of wedging underneath
+    collider.pushQuad(
+      [xa, 0, z0 - PLATEAU_RAMP_APRON],
+      [xb, 0, z0 - PLATEAU_RAMP_APRON],
+      [xb, yb, z0],
+      [xa, ya, z0],
+    );
+    collider.pushQuad(
+      [xa, ya, z1],
+      [xb, yb, z1],
+      [xb, 0, z1 + PLATEAU_RAMP_APRON],
+      [xa, 0, z1 + PLATEAU_RAMP_APRON],
+    );
+
+    // Visual side skirts (-Z north, +Z south)
+    pushRampSideQuad([xa, ya, z0], [xa, 0, z0], [xb, 0, z0], [xb, yb, z0]);
+    pushRampSideQuad([xb, yb, z1], [xb, 0, z1], [xa, 0, z1], [xa, ya, z1]);
+  }
+
+  // 3. Exit drop ramp (Switchback Leg 2: x = 24.5 -> 34.5, z in [3.5, 16.5])
+  const exitSegs = 20;
+  const evalExitY = (x: number): number => {
+    const u = (PLATEAU_EXIT_END_X - x) / (PLATEAU_EXIT_END_X - PLATEAU_MAX_X);
+    return PLATEAU_HEIGHT * evalPlateauRampProfile(u, 0.35, 0.25);
+  };
+  group.add(
+    buildColorizedSurfaceGrid(
+      PLATEAU_MAX_X,
+      PLATEAU_EXIT_END_X,
+      PLATEAU_EXIT_MIN_Z,
+      PLATEAU_EXIT_MAX_Z,
+      exitSegs + 1,
+      18,
+      evalExitY,
+      0.32,
+    ),
+  );
+
+  for (let i = 0; i < exitSegs; i++) {
+    const u0 = i / exitSegs;
+    const u1 = (i + 1) / exitSegs;
+    const xa = PLATEAU_MAX_X + u0 * (PLATEAU_EXIT_END_X - PLATEAU_MAX_X);
+    const xb = PLATEAU_MAX_X + u1 * (PLATEAU_EXIT_END_X - PLATEAU_MAX_X);
+    const ya = evalExitY(xa);
+    const yb = evalExitY(xb);
+    const z0 = PLATEAU_EXIT_MIN_Z;
+    const z1 = PLATEAU_EXIT_MAX_Z;
+
+    // Top drivable surface (+Y, +X)
+    collider.pushQuad([xa, ya, z0], [xa, ya, z1], [xb, yb, z1], [xb, yb, z0]);
+    // Smooth beveled collider side aprons
+    collider.pushQuad(
+      [xa, 0, z0 - PLATEAU_RAMP_APRON],
+      [xa, ya, z0],
+      [xb, yb, z0],
+      [xb, 0, z0 - PLATEAU_RAMP_APRON],
+    );
+    collider.pushQuad(
+      [xa, ya, z1],
+      [xa, 0, z1 + PLATEAU_RAMP_APRON],
+      [xb, 0, z1 + PLATEAU_RAMP_APRON],
+      [xb, yb, z1],
+    );
+
+    // Visual side skirts (-Z north, +Z south)
+    pushRampSideQuad([xb, yb, z0], [xb, 0, z0], [xa, 0, z0], [xa, ya, z0]);
+    pushRampSideQuad([xa, ya, z1], [xa, 0, z1], [xb, 0, z1], [xb, yb, z1]);
+  }
+
+  const rampSideGeo = new THREE.BufferGeometry();
+  rampSideGeo.setAttribute('position', new THREE.Float32BufferAttribute(rampSidePos, 3));
+  rampSideGeo.setIndex(rampSideIdx);
+  rampSideGeo.computeVertexNormals();
+  const rampSideMesh = new THREE.Mesh(rampSideGeo, sideMat);
+  rampSideMesh.castShadow = true;
+  rampSideMesh.receiveShadow = true;
+  group.add(rampSideMesh);
+
+  return group;
+}
+
+/**
+ * Builds a chunky whitebox two-tone school eraser sitting inside Desk 1's final hairpin pocket
+ * to prevent cutting the corner straight onto the finish straight. Its chamfered vertical perimeter
+ * goes into the wall collider so glancing hits slide & bounce cleanly with arcade wall physics.
+ */
+function buildHairpinEraser(wallCollider: ColliderBuilder): THREE.Group {
+  const group = new THREE.Group();
+  const hx = ERASER_WIDTH * 0.5;
+  const hz = ERASER_LENGTH * 0.5;
+  const ch = ERASER_CHAMFER;
+  const cosA = Math.cos(ERASER_ANGLE);
+  const sinA = Math.sin(ERASER_ANGLE);
+
+  const toWorldXZ = (lx: number, lz: number): [number, number] => [
+    ERASER_CX + lx * cosA - lz * sinA,
+    ERASER_CZ + lx * sinA + lz * cosA,
+  ];
+
+  // 1. Chamfered 8-sided vertical wall collider (CCW in XZ -> outward normals into the track!)
+  const ringLocal: Array<[number, number]> = [
+    [-hx + ch, -hz],
+    [-hx, -hz + ch],
+    [-hx, hz - ch],
+    [-hx + ch, hz],
+    [hx - ch, hz],
+    [hx, hz - ch],
+    [hx, -hz + ch],
+    [hx - ch, -hz],
+  ];
+  const yBot = -0.5;
+  const yTop = 2.8;
+  for (let i = 0; i < ringLocal.length; i++) {
+    const [ax, az] = toWorldXZ(ringLocal[i]![0], ringLocal[i]![1]);
+    const next = ringLocal[(i + 1) % ringLocal.length]!;
+    const [bx, bz] = toWorldXZ(next[0], next[1]);
+    wallCollider.pushQuad([ax, yBot, az], [bx, yBot, bz], [bx, yTop, bz], [ax, yTop, az]);
+  }
+
+  // 2. Visual two-tone whitebox school eraser (pink south half, blue north half, crisp paper sleeve)
+  const eraserRoot = new THREE.Group();
+  eraserRoot.position.set(ERASER_CX, 0, ERASER_CZ);
+  eraserRoot.rotation.y = -ERASER_ANGLE;
+
+  const makeChamferedBlockGeo = (
+    w: number,
+    h: number,
+    zMin: number,
+    zMax: number,
+    bevel: number,
+  ): THREE.BufferGeometry => {
+    const hw = w * 0.5;
+    const b = Math.min(bevel, hw * 0.45, (zMax - zMin) * 0.35);
+    const shape = new THREE.Shape();
+    // Shape in XY where +X -> local +X, +Y -> local -Z after rotateX(-PI/2)
+    // Map local z in [zMin, zMax] -> shape y in [-zMax, -zMin]
+    const y0 = -zMax;
+    const y1 = -zMin;
+    shape.moveTo(-hw + b, y0);
+    shape.lineTo(hw - b, y0);
+    shape.lineTo(hw, y0 + b);
+    shape.lineTo(hw, y1 - b);
+    shape.lineTo(hw - b, y1);
+    shape.lineTo(-hw + b, y1);
+    shape.lineTo(-hw, y1 - b);
+    shape.lineTo(-hw, y0 + b);
+    shape.closePath();
+
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: h - 0.16,
+      bevelEnabled: true,
+      bevelThickness: 0.08,
+      bevelSize: 0.08,
+      bevelSegments: 2,
+    });
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(0, 0.08, 0);
+    return geo;
+  };
+
+  const pinkMat = new THREE.MeshStandardMaterial({
+    color: '#e5838d',
+    roughness: 0.86,
+    metalness: 0.02,
+  });
+  const blueMat = new THREE.MeshStandardMaterial({
+    color: '#5a87b8',
+    roughness: 0.88,
+    metalness: 0.02,
+  });
+  const sleeveMat = new THREE.MeshStandardMaterial({
+    color: '#eef2f7',
+    roughness: 0.68,
+    metalness: 0.03,
+  });
+  const stripeMat = new THREE.MeshStandardMaterial({
+    color: '#2d3748',
+    roughness: 0.72,
+  });
+
+  // Pink rubber (south 62% facing the hairpin turn) & blue rubber (north 38%)
+  const splitZ = -hz + ERASER_LENGTH * 0.38;
+  const blueMesh = new THREE.Mesh(
+    makeChamferedBlockGeo(ERASER_WIDTH - 0.16, ERASER_HEIGHT, -hz, splitZ + 0.06, ch),
+    blueMat,
+  );
+  blueMesh.castShadow = true;
+  blueMesh.receiveShadow = true;
+
+  const pinkMesh = new THREE.Mesh(
+    makeChamferedBlockGeo(ERASER_WIDTH - 0.16, ERASER_HEIGHT, splitZ - 0.06, hz, ch),
+    pinkMat,
+  );
+  pinkMesh.castShadow = true;
+  pinkMesh.receiveShadow = true;
+
+  // Crisp cardboard paper sleeve wrapped around the middle
+  const sleeveLen = ERASER_LENGTH * 0.44;
+  const sleeveGeo = new THREE.BoxGeometry(ERASER_WIDTH + 0.08, ERASER_HEIGHT + 0.06, sleeveLen);
+  const sleeveMesh = new THREE.Mesh(sleeveGeo, sleeveMat);
+  sleeveMesh.position.set(0, (ERASER_HEIGHT + 0.06) * 0.5, 0.25);
+  sleeveMesh.castShadow = true;
+  sleeveMesh.receiveShadow = true;
+
+  // Minimalist whitebox graphic band on top of the sleeve
+  const bandGeo = new THREE.BoxGeometry(ERASER_WIDTH + 0.11, 0.04, 0.55);
+  const band1 = new THREE.Mesh(bandGeo, stripeMat);
+  band1.position.set(0, ERASER_HEIGHT + 0.075, -0.55);
+  const band2 = new THREE.Mesh(bandGeo, stripeMat);
+  band2.position.set(0, ERASER_HEIGHT + 0.075, 1.05);
+
+  eraserRoot.add(blueMesh, pinkMesh, sleeveMesh, band1, band2);
+  group.add(eraserRoot);
+  return group;
+}
+
+/**
  * Builds the beveled ruler obstacles laid across the track so cars bounce playfully over them.
  */
 function buildRulerObstacles(
@@ -1292,8 +1819,10 @@ function buildDirectionalChevrons(): THREE.Group {
     // Bridge alignment approach (Desk 1 -> Desk 2, heading +X)
     { x: -22, z: BRIDGE_Z, fx: 1, fz: 0 },
     { x: -14, z: BRIDGE_Z, fx: 1, fz: 0, scale: 0.85 },
-    // Desk 2 Hairpin 1 & 2 cues
-    { x: 24, z: -12, fx: -1, fz: 0 },
+    // Desk 2 Hairpin #2 elevated plateau climb, apex, exit drop & Hairpin #3 cue
+    { x: 31, z: -12, fx: -1, fz: 0 },
+    { x: 16, z: 0, fx: 0, fz: 1, scale: 0.9 },
+    { x: 29, z: 10, fx: 1, fz: 0 },
     { x: 64, z: 10, fx: 1, fz: 0 },
     // Folder jump approach & ramp launch cue (Desk 2 -> Desk 1, heading -X)
     { x: 24, z: JUMP_Z, fx: -1, fz: 0 },
@@ -1339,6 +1868,7 @@ export function buildDeskRunTrack(): BuiltTrack {
   const group = new THREE.Group();
   const centerline = buildCenterline(560);
   const collider = new ColliderBuilder();
+  const wallCollider = new ColliderBuilder();
 
   const checkerTex = createCheckerboardTexture('#e6eaf2', '#bcc4d4', 8, 512);
   const bridgeRulerTex = createRulerTexture('#efe5cb', '#e4d6b5', '#2a261e', 20);
@@ -1386,8 +1916,14 @@ export function buildDeskRunTrack(): BuiltTrack {
   // 4. Propped folder jump ramp (Desk 2 -> Desk 1)
   group.add(buildFolderJumpRamp(collider));
 
+  // 4b. Elevated whitebox plateau on Desk 2's second hairpin (climb on entry, drop on exit)
+  group.add(buildHairpinPlateau(centerline, checkerTex, collider));
+
   // 5. Beveled ruler obstacles across the track
   group.add(buildRulerObstacles(obstacleRulerTex, collider));
+
+  // 5b. Chunky whitebox school eraser blocking the final hairpin shortcut onto the finish straight
+  group.add(buildHairpinEraser(wallCollider));
 
   // 6. Soft chalk-style track outlines (no collision!)
   group.add(buildSoftChalkOutlines(centerline));
@@ -1530,15 +2066,15 @@ export function buildDeskRunTrack(): BuiltTrack {
 
   const spawnPos = new THREE.Vector3(startX, 0.65, startZ + 2.4);
   const { vertices: groundVertices, indices: groundIndices } = collider.toColliderArrays();
+  const { vertices: wallVertices, indices: wallIndices } = wallCollider.toColliderArrays();
 
   return {
     group,
     colliderData: {
       groundVertices,
       groundIndices,
-      // No hard track-edge walls in this level!
-      wallVertices: new Float32Array(0),
-      wallIndices: new Uint32Array(0),
+      wallVertices,
+      wallIndices,
     },
     spawn: {
       position: spawnPos,
