@@ -1,0 +1,41 @@
+# Desk Run placeholder prop: Classic two-tone pink/blue school eraser (~6.6 x 3.2 x 1.5 cm -> 2.4 x 5.0 x 1.15 m)
+
+w = 2.4
+d = 5.0
+h = 1.15
+pink_len = d * 0.60
+blue_len = d * 0.40
+col_z0 = -0.52
+col_h = 3.32
+
+# --- Visual placeholder ---
+pink_half = box(w, pink_len, h, z0=0)
+  | move(0, -(d * 0.5 - pink_len * 0.5), 0)
+  | mat("eraser_pink", color=(0.90, 0.51, 0.55), roughness=0.86)
+  | flat()
+  | group("visual")
+
+blue_half = box(w, blue_len, h, z0=0)
+  | move(0, d * 0.5 - blue_len * 0.5, 0)
+  | mat("eraser_blue", color=(0.35, 0.53, 0.72), roughness=0.88)
+  | flat()
+  | group("visual")
+
+sleeve = box(w + 0.08, d * 0.44, h + 0.05, z0=0)
+  | move(0, -0.1, 0)
+  | mat("sleeve_white", color=(0.93, 0.95, 0.97), roughness=0.68)
+  | flat()
+  | group("visual")
+
+band = box(w + 0.10, 0.32, 0.03, z0=h + 0.05)
+  | move(0, -0.1, 0)
+  | mat("band_dark", color=(0.18, 0.22, 0.28), roughness=0.72)
+  | flat()
+  | group("visual")
+
+# --- Low-poly wall collider ---
+col_wall = box(w, d, col_h, z0=col_z0)
+  | bevel(vertical, 0.30, segs=1)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")

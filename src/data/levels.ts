@@ -8,7 +8,7 @@ export interface LevelDefinition {
   readonly subtitle: string;
   readonly accentColor: string;
   /** Factory returning the Three.js scene group, Rapier colliders, checkpoints, and preview framing. */
-  readonly build: () => BuiltTrack;
+  readonly build: () => BuiltTrack | Promise<BuiltTrack>;
 }
 
 /**

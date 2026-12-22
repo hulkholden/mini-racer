@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { assetRegistry } from '../assets/meshAssetLoader';
+import { DESK_PROPS_BUNDLE_URL } from '../assets/propCatalog';
 import type { BuiltTrack, CheckpointGate, TrackSpawn } from './trackTypes';
 import {
   buildDeskProps,
@@ -1739,7 +1741,9 @@ function buildDirectionalChevrons(): THREE.Group {
  * - Soft non-blocking chalk outlines at track edges (no hard walls!)
  * - High-speed straight, 2 chicanes, and Desk 2 switchback hairpins
  */
-export function buildDeskRunTrack(): BuiltTrack {
+export async function buildDeskRunTrack(): Promise<BuiltTrack> {
+  await assetRegistry.loadBundle(DESK_PROPS_BUNDLE_URL);
+
   const group = new THREE.Group();
   const centerline = buildCenterline(560);
   const collider = new ColliderBuilder();
@@ -1976,12 +1980,15 @@ export function buildDeskRunTrack(): BuiltTrack {
     respawnDelaySec: 0.7,
     getRespawnPoint,
     shadowExtent: 104,
+    propAssetStats: deskProps.stats,
     dispose: () => {
       const disposedMats = new Set<THREE.Material>();
       const disposedTex = new Set<THREE.Texture>();
       group.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const mesh = obj as THREE.Mesh;
+          // Shared template geometries & materials live in AssetRegistry across track switches
+          if (mesh.userData?.sharedAsset) return;
           mesh.geometry.dispose();
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           for (const m of mats) {

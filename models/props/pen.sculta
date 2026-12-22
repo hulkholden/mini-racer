@@ -1,0 +1,44 @@
+# Desk Run placeholder prop: Ballpoint click pen (~14.8 cm -> 11.2 x 1.15 x 0.30 m)
+
+len_p = 11.2
+w = 1.15
+h = 0.30
+r = 0.22
+
+# --- Visual placeholder ---
+barrel = cyl(r, len_p * 0.74, segs=8, axis=x)
+  | move(-len_p * 0.04, 0, r)
+  | mat("tint_barrel", color=(0.36, 0.52, 0.79), metallic=0.10, roughness=0.45)
+  | flat()
+  | group("visual")
+
+tip = cone(r, 0.001, len_p * 0.16, segs=8)
+  | rot(0, 90, 0)
+  | move(len_p * 0.41, 0, r)
+  | mat("metal_tip", color=(0.81, 0.84, 0.88), metallic=0.70, roughness=0.30)
+  | flat()
+  | group("visual")
+
+cap = cone(r * 0.85, r * 0.75, len_p * 0.10, segs=8)
+  | rot(0, -90, 0)
+  | move(-len_p * 0.45, 0, r)
+  | mat("cap_dark", color=(0.15, 0.17, 0.22), roughness=0.72)
+  | flat()
+  | group("visual")
+
+clip = box(len_p * 0.28, 0.18, 0.08, z0=r * 2.0)
+  | move(-len_p * 0.22, 0, 0)
+  | mat("metal_clip", color=(0.81, 0.84, 0.88), metallic=0.70, roughness=0.30)
+  | flat()
+  | group("visual")
+
+# --- Low-poly beveled bar ground-bump collider (12 tris) ---
+hl = len_p * 0.5
+hw = w * 0.5
+ht = w * 0.42 * 0.5
+col_ground = loft([
+  (0.0, [(-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw)]),
+  (h,   [(-hl, -ht), (hl, -ht), (hl, ht), (-hl, ht)]),
+]) | mat("collider_ground", color=(0.20, 0.92, 0.85), alpha=0.25)
+  | flat()
+  | group("collider/ground")

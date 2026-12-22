@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "bun --hot src/server.ts",
     "build:sfx": "bun scripts/build-sfx.ts",
-    "build": "bun run build:sfx && rm -rf dist && bun build index.html --outdir dist --minify --public-path ./ && cp -r public/* dist/",
+    "build:models": "bun scripts/build-models.ts",
+    "build:assets": "bun scripts/build-assets.ts",
+    "build": "bun run build:sfx && bun run build:assets && rm -rf dist && bun build index.html --outdir dist --minify --public-path ./ && cp -r public/* dist/",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

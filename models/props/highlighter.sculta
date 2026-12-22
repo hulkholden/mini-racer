@@ -1,0 +1,35 @@
+# Desk Run placeholder prop: Broad chisel-tip highlighter (~12 x 2.6 x 1.7 cm -> 9.0 x 1.95 x 1.25 m)
+
+w = 9.0
+d = 1.95
+h = 1.25
+col_z0 = -0.52
+col_h = 3.32
+
+# --- Visual placeholder ---
+body = box(w * 0.72, d, h, z0=0)
+  | move(-w * 0.14, 0, 0)
+  | bevel(vertical, 0.18, segs=1)
+  | mat("tint_body", color=(0.91, 0.94, 0.42), roughness=0.52)
+  | flat()
+  | group("visual")
+
+cap = box(w * 0.28, d * 1.04, h * 1.04, z0=0)
+  | move(w * 0.36, 0, 0)
+  | bevel(vertical, 0.18, segs=1)
+  | mat("cap_dark", color=(0.16, 0.18, 0.23), roughness=0.62)
+  | flat()
+  | group("visual")
+
+label_strip = box(w * 0.44, d * 0.48, 0.04, z0=h - 0.01)
+  | move(-w * 0.16, 0, 0)
+  | mat("label_dark", color=(0.18, 0.20, 0.24), roughness=0.60)
+  | flat()
+  | group("visual")
+
+# --- Low-poly wall collider ---
+col_wall = box(w, d, col_h, z0=col_z0)
+  | bevel(vertical, 0.30, segs=1)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")

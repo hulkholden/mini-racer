@@ -1,0 +1,34 @@
+# Desk Run placeholder prop: Compact metal canister sharpener (~4.8 x 3.4 x 2.6 cm -> 3.6 x 2.6 x 1.95 m)
+
+w = 3.6
+d = 2.6
+h = 1.95
+col_z0 = -0.52
+col_h = 3.32
+
+# --- Visual placeholder ---
+block = box(w, d, h, z0=0)
+  | bevel(vertical, 0.18, segs=1)
+  | mat("metal_body", color=(0.56, 0.61, 0.69), metallic=0.58, roughness=0.42)
+  | flat()
+  | group("visual")
+
+hole_insert = cyl(0.48, 0.12, segs=12, axis=x)
+  | move(w * 0.5 + 0.02, 0, h * 0.52)
+  | mat("hole_dark", color=(0.11, 0.12, 0.15), roughness=0.85)
+  | flat()
+  | group("visual")
+
+blade = box(w * 0.55, 0.42, 0.06, z0=h - 0.01)
+  | rot(0, 0, 11.5)
+  | move(0.1, 0, 0)
+  | mat("steel_blade", color=(0.86, 0.89, 0.94), metallic=0.80, roughness=0.25)
+  | flat()
+  | group("visual")
+
+# --- Low-poly wall collider ---
+col_wall = box(w, d, col_h, z0=col_z0)
+  | bevel(vertical, 0.35, segs=1)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")

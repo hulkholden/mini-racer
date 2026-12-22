@@ -224,14 +224,18 @@ async function bootstrap(): Promise<void> {
     return promise;
   };
 
-  // Initial level & car setup
+  // Initial level & car setup (fetch prop asset bundle and active car GLB in parallel)
   let activeLevelDef: LevelDefinition = LEVEL_CATALOG[selectedLevelIndex]!;
   let activeCarDef: CarDefinition = CAR_CATALOG[selectedCarIndex]!;
-  let track: BuiltTrack = activeLevelDef.build();
+  const [initialTrack, initialCarTemplate] = await Promise.all([
+    activeLevelDef.build(),
+    loadCarTemplateFor(activeCarDef),
+  ]);
+  let track: BuiltTrack = initialTrack;
   trackScene.add(track.group);
   updateTrackLighting(track);
 
-  let activeCarTemplate = await loadCarTemplateFor(activeCarDef);
+  let activeCarTemplate = initialCarTemplate;
   carShowroom.setCar(activeCarTemplate);
 
   // Warm the remaining car GLBs in the background so cycling in Car Select is instantaneous
@@ -255,6 +259,7 @@ async function bootstrap(): Promise<void> {
     debugPanel,
     track.colliderData.wallVertices,
     track.colliderData.wallIndices,
+    track.propAssetStats,
   );
   trackScene.add(physicsDebug.group);
 
@@ -390,14 +395,22 @@ async function bootstrap(): Promise<void> {
     }
   };
 
+  let levelLoadSeq = 0;
   const applySelectedLevel = async (level: LevelDefinition): Promise<void> => {
     if (level.id === activeLevelDef.id) return;
+    const seq = ++levelLoadSeq;
+    const nextTrack = await level.build();
+    if (seq !== levelLoadSeq) {
+      nextTrack.dispose();
+      return;
+    }
+
     activeLevelDef = level;
 
     // Dispose old track & rebuild Rapier world cleanly for the newly selected level
     trackScene.remove(track.group);
     track.dispose();
-    track = level.build();
+    track = nextTrack;
     trackScene.add(track.group);
     updateTrackLighting(track);
 
@@ -410,6 +423,7 @@ async function bootstrap(): Promise<void> {
       debugPanel,
       track.colliderData.wallVertices,
       track.colliderData.wallIndices,
+      track.propAssetStats,
     );
     physicsDebug.setVisible(debugWasOn);
     trackScene.add(physicsDebug.group);

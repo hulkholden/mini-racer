@@ -1,0 +1,76 @@
+# Desk Run placeholder prop: Classic weighted desktop tape dispenser (~12.8 x 5.0 x 5.6 cm -> 9.6 x 3.8 x 4.2 m)
+# Sled-profile dual cheeks + lower chassis + translucent tape roll + hub + tape strip + cutter blade
+# backed by a single chamfered prism wall collider.
+
+len_t = 9.6
+width = 3.8
+height = 4.2
+x_back = -len_t * 0.5
+x_front = len_t * 0.5
+cheek_t = width * 0.22
+col_z0 = -0.52
+col_h = height - col_z0
+
+# --- Visual placeholder ---
+# 2D side profile in XY -> rot(90, 0, 0) lifts 2D +Y into Sculta +Z and extrusion +Z into Sculta -Y
+_sled_2d = [
+  (x_back + 0.5, 0.0),
+  (x_front - 0.3, 0.0),
+  (x_front, 0.65),
+  (x_front - 0.15, 1.65),
+  (x_front - 2.6, 1.65),
+  (x_back + 4.3, 3.65),
+  (x_back + 1.4, height),
+  (x_back, height * 0.72),
+  (x_back, 0.5),
+]
+_cheek = extrude2d(_sled_2d, 0.0, cheek_t) | rot(90, 0, 0)
+cheeks = [
+  _cheek | move(0,  width * 0.5, 0),
+  _cheek | move(0, -width * 0.5 + cheek_t, 0),
+] | mat("dispenser_body", color=(0.22, 0.26, 0.32), metallic=0.14, roughness=0.54)
+  | flat()
+  | group("visual")
+
+lower_deck = box(len_t * 0.94, width * 0.92, 1.55, z0=0)
+  | move(0.1, 0, 0)
+  | mat("dispenser_base", color=(0.18, 0.21, 0.27), roughness=0.60)
+  | flat()
+  | group("visual")
+
+roll_r = 1.95
+roll_w = width * 0.52
+roll_x = -len_t * 0.18
+roll_z = 2.45
+
+tape_roll = cyl(roll_r, roll_w, segs=18, axis=y)
+  | move(roll_x, 0, roll_z)
+  | mat("tape_roll", color=(0.93, 0.91, 0.78), alpha=0.84, roughness=0.32)
+  | flat()
+  | group("visual")
+
+core_hub = cyl(roll_r * 0.48, roll_w + 0.12, segs=14, axis=y)
+  | move(roll_x, 0, roll_z)
+  | mat("core_hub", color=(0.12, 0.14, 0.19), roughness=0.65)
+  | flat()
+  | group("visual")
+
+tape_strip = box(len_t * 0.44, roll_w * 0.94, 0.06)
+  | rot(0, 25.2, 0)
+  | move(len_t * 0.14, 0, 2.72)
+  | mat("tape_strip", color=(0.93, 0.91, 0.78), alpha=0.84, roughness=0.32)
+  | flat()
+  | group("visual")
+
+cutter_bar = box(0.45, width * 0.68, 0.22)
+  | move(x_front - 0.28, 0, 1.72)
+  | mat("cutter_blade", color=(0.83, 0.87, 0.91), metallic=0.82, roughness=0.26)
+  | flat()
+  | group("visual")
+
+# --- Low-poly wall collider ---
+col_wall = box(len_t, width, col_h, z0=col_z0)
+  | bevel(vertical, 0.45, segs=1)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")

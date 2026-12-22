@@ -1,0 +1,36 @@
+# Desk Run placeholder prop: Tall upright glue stick (~3.2 cm dia x 8.4 cm tall -> r=1.25, h=6.2 m)
+
+r = 1.25
+h = 6.2
+cap_h = h * 0.22
+base_h = h * 0.10
+body_h = h - cap_h - base_h
+col_z0 = -0.52
+col_h = h - col_z0
+
+# --- Visual placeholder ---
+twist_base = cyl(r * 1.03, base_h, segs=14, z0=0)
+  | mat("base_red", color=(0.85, 0.28, 0.23), roughness=0.55)
+  | flat()
+  | group("visual")
+
+barrel = cyl(r, body_h, segs=14, z0=base_h)
+  | mat("barrel_white", color=(0.94, 0.95, 0.97), roughness=0.58)
+  | flat()
+  | group("visual")
+
+label_band = cyl(r * 1.015, body_h * 0.56, segs=14, z0=base_h + body_h * 0.22)
+  | mat("label_blue", color=(0.27, 0.46, 0.77), roughness=0.55)
+  | flat()
+  | group("visual")
+
+cap = cyl(r * 1.04, cap_h, segs=14, z0=h - cap_h)
+  | mat("cap_red", color=(0.88, 0.33, 0.28), roughness=0.52)
+  | flat()
+  | group("visual")
+
+# --- Low-poly 12-sided cylinder wall collider ---
+col_wall = cyl(r * 1.08, col_h, segs=12, z0=col_z0)
+  | mat("collider_wall", color=(1.0, 0.24, 0.94), alpha=0.25)
+  | flat()
+  | group("collider/wall")

@@ -1,0 +1,31 @@
+# Desk Run placeholder prop: Drafting compass (~12.8 cm long -> 9.6 x 2.0 x 0.26 m)
+# Visual has two splayed metallic legs + dark grip head; ground collider is a single beveled bar.
+
+len_c = 9.6
+spread = 2.0
+h = 0.26
+
+# --- Visual placeholder ---
+_leg1 = box(len_c, 0.48, h, z0=0) | rot(0, 0, 9.2) | move(0, spread * 0.36, 0)
+_leg2 = box(len_c, 0.48, h, z0=0) | rot(0, 0, -9.2) | move(0, -spread * 0.36, 0)
+legs = [_leg1, _leg2]
+  | mat("metal", color=(0.72, 0.76, 0.82), metallic=0.65, roughness=0.38)
+  | flat()
+  | group("visual")
+
+head = cyl(0.48, h + 0.18, segs=10, z0=0)
+  | move(-len_c * 0.48, 0, 0)
+  | mat("grip", color=(0.20, 0.25, 0.33), roughness=0.55)
+  | flat()
+  | group("visual")
+
+# --- Low-poly beveled bar ground-bump collider (12 tris) ---
+hl = len_c * 0.5
+hw = spread * 0.5
+ht = 0.40
+col_ground = loft([
+  (0.0, [(-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw)]),
+  (h,   [(-hl, -ht), (hl, -ht), (hl, ht), (-hl, ht)]),
+]) | mat("collider_ground", color=(0.20, 0.92, 0.85), alpha=0.25)
+  | flat()
+  | group("collider/ground")

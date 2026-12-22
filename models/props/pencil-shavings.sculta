@@ -1,0 +1,30 @@
+# Desk Run placeholder prop: Wood pencil shavings (decorative only — NO collision mesh)
+
+def fan_poly(r, sweep, segs=6) = [(0.0, 0.0)] + [(r * cos(sweep * i / segs), r * sin(sweep * i / segs)) for i in range(segs + 1)]
+
+def rim_poly(ri, ro, sweep, segs=6) = [(ro * cos(sweep * i / segs), ro * sin(sweep * i / segs)) for i in range(segs + 1)] + [(ri * cos(sweep * (segs - i) / segs), ri * sin(sweep * (segs - i) / segs)) for i in range(segs + 1)]
+
+sweep = pi * 0.72
+
+def make_curl(ox, oy, rot_deg, sc) = extrude2d(fan_poly(0.95 * sc, sweep), 0.01, 0.05) | rot(0, -4.5, rot_deg) | move(ox, oy, 0)
+def make_rim(ox, oy, rot_deg, sc) = extrude2d(rim_poly(0.76 * sc, 0.96 * sc, sweep), 0.045, 0.07) | rot(0, -4.5, rot_deg) | move(ox, oy, 0)
+
+curls = [
+  make_curl( 0.0,  0.0,  17.0, 1.00),
+  make_curl( 1.6, -1.1,  80.0, 0.85),
+  make_curl(-1.3, -1.4, -52.0, 0.90),
+  make_curl( 0.9,  1.5, 132.0, 0.75),
+  make_curl(-1.8,  0.7,  46.0, 0.70),
+] | mat("wood_shaving", color=(0.90, 0.80, 0.61), roughness=0.85)
+  | flat()
+  | group("visual")
+
+rims = [
+  make_rim( 0.0,  0.0,  17.0, 1.00),
+  make_rim( 1.6, -1.1,  80.0, 0.85),
+  make_rim(-1.3, -1.4, -52.0, 0.90),
+  make_rim( 0.9,  1.5, 132.0, 0.75),
+  make_rim(-1.8,  0.7,  46.0, 0.70),
+] | mat("paint_rim", color=(0.92, 0.72, 0.26), roughness=0.72)
+  | flat()
+  | group("visual")
