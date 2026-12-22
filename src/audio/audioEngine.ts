@@ -160,7 +160,7 @@ export class AudioEngine {
 
     this.engineFilter = this.ctx.createBiquadFilter();
     this.engineFilter.type = 'lowpass';
-    this.engineFilter.frequency.setValueAtTime(1400, now);
+    this.engineFilter.frequency.setValueAtTime(2400, now);
     this.engineFilter.Q.setValueAtTime(0.7, now);
     this.engineFilter.connect(this.masterGain);
 
@@ -235,16 +235,19 @@ export class AudioEngine {
 
     const now = this.ctx.currentTime;
     const t = this.smoothRpm;
-
-    const idleLevel = (1 - t * 0.82) * SFX_CATALOG['engine-idle'].defaultGain * 0.72;
-    const revLevel = Math.pow(t, 0.88) * SFX_CATALOG['engine-rev'].defaultGain * 0.82;
     const airPitchBoost = !state.grounded ? 0.08 : 0;
+
+    const idleLevel = Math.max(0.0001, (1 - t * 0.96) * SFX_CATALOG['engine-idle'].defaultGain);
+    const revLevel = Math.max(
+      0.0001,
+      Math.pow(Math.max(0, t), 0.78) * SFX_CATALOG['engine-rev'].defaultGain,
+    );
 
     this.idleGain.gain.setTargetAtTime(idleLevel, now, 0.04);
     this.revGain.gain.setTargetAtTime(revLevel, now, 0.04);
-    this.idleSrc.playbackRate.setTargetAtTime(0.94 + t * 0.42 + airPitchBoost, now, 0.04);
-    this.revSrc.playbackRate.setTargetAtTime(0.76 + t * 0.62 + airPitchBoost, now, 0.04);
-    this.engineFilter.frequency.setTargetAtTime(1150 + t * 3200, now, 0.05);
+    this.idleSrc.playbackRate.setTargetAtTime(0.92 + t * 0.52 + airPitchBoost, now, 0.04);
+    this.revSrc.playbackRate.setTargetAtTime(0.68 + t * 0.92 + airPitchBoost, now, 0.04);
+    this.engineFilter.frequency.setTargetAtTime(2400 + t * 13600, now, 0.05);
 
     if (this.skidGain && this.skidSrc) {
       const slipStrength = state.drifting && state.grounded

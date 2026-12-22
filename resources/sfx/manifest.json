@@ -4,21 +4,23 @@
   "assets": {
     "engine-idle": {
       "file": "engine-idle.mp3",
-      "nodeId": "pAFrPiujfrvbnKFCP4qy",
-      "sessionId": "B0D3EzeHAGObfAGV7Goh",
-      "generationId": "mxpHQSkVn0fPjmqiQhda",
-      "durationSecs": 2.48,
-      "prompt": "Cute small go-kart toy race car engine idling steadily, light buzzy playful putter, steady low RPM purr, dry close-mic",
-      "bytes": 40541
+      "flowId": "mjA3SBzc1drGK5EXrh7v",
+      "nodeId": "42wmsnUpPQ7tAAEzJIsg",
+      "sessionId": "IklB8qkmNx3pL54U7eDf",
+      "generationId": "QGMZzQ6WCvtrts6Pkcty",
+      "durationSecs": 3,
+      "prompt": "Miniature electric slot car motor spinning smoothly at low idle speed, light clean high-tech electric whirr, silky continuous uniform tone, close-mic, dry",
+      "bytes": 48900
     },
     "engine-rev": {
       "file": "engine-rev.mp3",
-      "nodeId": "sp5dFhsyJ6X48G0uW33L",
-      "sessionId": "4FZrdPUM2nypG1eOzHoS",
-      "generationId": "abQbWDgOd61d3fo9jWpr",
-      "durationSecs": 2.48,
-      "prompt": "Steady constant-RPM miniature go-kart engine drone held at one fixed high pitch, uniform continuous buzzy two-stroke hum, completely flat unwavering pitch with no surges or gear shifts, seamless loop, dry close-mic",
-      "bytes": 40541
+      "flowId": "mjA3SBzc1drGK5EXrh7v",
+      "nodeId": "4onkPdQFhw8O7qkIcsAR",
+      "sessionId": "Pp7EM45xOabX0CwAmLOU",
+      "generationId": "GvVMikPclRtdBuSJXS0y",
+      "durationSecs": 3,
+      "prompt": "High-speed electric slot car racing motor held at steady top speed, bright crisp singing electric zing and tight clean gear whirr, completely flat unwavering pitch, close-mic, dry",
+      "bytes": 48900
     },
     "skid-loop": {
       "file": "skid-loop.mp3",
