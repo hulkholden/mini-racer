@@ -901,7 +901,8 @@ function buildRulerBridge(
       const y = yStations[s]!;
       const u = (x - r.x0) / len;
       topPos.push(x, y + 0.004, vz0, x, y + 0.004, vz1);
-      topUv.push(u, 0, u, 1);
+      // CanvasTexture uses flipY = true (v = 1 is canvas top), so -Z (vz0) maps to v = 1
+      topUv.push(u, 1, u, 0);
     }
     for (let s = 0; s < 3; s++) {
       const i0 = s * 2;
@@ -1488,7 +1489,8 @@ function buildRulerObstacles(
 
     const zStations = [-halfW, -halfTop, halfTop, halfW];
     const yStations = [0, r.height, r.height, 0];
-    const vStations = [0, 0.3, 0.7, 1];
+    // CanvasTexture uses flipY = true (v = 1 is canvas top), so local -Z (-halfW) maps to v = 1
+    const vStations = [1, 0.7, 0.3, 0];
 
     const pos: number[] = [];
     const uv: number[] = [];
