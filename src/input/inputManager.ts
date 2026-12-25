@@ -1,4 +1,19 @@
 import type { CarInput } from '../types';
+import type { TouchControls } from './touchControls';
+
+export type InputMode = 'keyboard' | 'touch';
+
+const DRIVING_KEY_CODES = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'Space',
+]);
 
 export class InputManager {
   private readonly keys = new Set<string>();
@@ -11,6 +26,10 @@ export class InputManager {
   private readonly onToggleDebugCb?: () => void;
   private readonly onMenuCb?: () => void;
   private readonly onAnyGestureCb?: () => void;
+  private readonly onInputModeChangeCb?: (mode: InputMode) => void;
+  private readonly coarsePointerQuery: MediaQueryList | null;
+  private touchControls: TouchControls | null = null;
+  private inputMode: InputMode;
   private gamepadHornWasPressed = false;
   private gameplayEnabled = false;
 
@@ -24,6 +43,7 @@ export class InputManager {
     onToggleDebug?: () => void;
     onMenu?: () => void;
     onAnyGesture?: () => void;
+    onInputModeChange?: (mode: InputMode) => void;
   }) {
     this.onResetCb = callbacks?.onReset;
     this.onToggleGhostsCb = callbacks?.onToggleGhosts;
@@ -34,11 +54,27 @@ export class InputManager {
     this.onToggleDebugCb = callbacks?.onToggleDebug;
     this.onMenuCb = callbacks?.onMenu;
     this.onAnyGestureCb = callbacks?.onAnyGesture;
+    this.onInputModeChangeCb = callbacks?.onInputModeChange;
+
+    this.coarsePointerQuery =
+      typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null;
+    this.inputMode = this.coarsePointerQuery?.matches ? 'touch' : 'keyboard';
+    this.applyInputMode();
 
     window.addEventListener('keydown', this.handleKeyDown);
     window.addEventListener('keyup', this.handleKeyUp);
-    window.addEventListener('pointerdown', this.handlePointerDown);
+    window.addEventListener('pointerdown', this.handlePointerDown, { passive: true });
     window.addEventListener('blur', this.handleBlur);
+    this.coarsePointerQuery?.addEventListener('change', this.handlePointerQueryChange);
+  }
+
+  get mode(): InputMode {
+    return this.inputMode;
+  }
+
+  attachTouchControls(touchControls: TouchControls): void {
+    this.touchControls = touchControls;
+    this.syncTouchEnabled();
   }
 
   setGameplayEnabled(enabled: boolean): void {
@@ -46,15 +82,43 @@ export class InputManager {
     if (!enabled) {
       this.keys.clear();
     }
+    this.syncTouchEnabled();
   }
 
-  private handlePointerDown = (): void => {
+  private setInputMode(mode: InputMode): void {
+    if (this.inputMode === mode) return;
+    this.inputMode = mode;
+    this.applyInputMode();
+    this.syncTouchEnabled();
+    this.onInputModeChangeCb?.(mode);
+  }
+
+  private applyInputMode(): void {
+    document.documentElement.dataset.inputMode = this.inputMode;
+  }
+
+  private syncTouchEnabled(): void {
+    this.touchControls?.setEnabled(this.gameplayEnabled && this.inputMode === 'touch');
+  }
+
+  private handlePointerQueryChange = (e: MediaQueryListEvent): void => {
+    this.setInputMode(e.matches ? 'touch' : 'keyboard');
+  };
+
+  private handlePointerDown = (e: PointerEvent): void => {
     this.onAnyGestureCb?.();
+    if (e.pointerType === 'touch') {
+      this.setInputMode('touch');
+    }
   };
 
   private handleKeyDown = (e: KeyboardEvent): void => {
     this.onAnyGestureCb?.();
     const code = e.code;
+
+    if (DRIVING_KEY_CODES.has(code)) {
+      this.setInputMode('keyboard');
+    }
 
     if (!e.repeat && code === 'KeyM') {
       this.onToggleMuteCb?.();
@@ -105,6 +169,15 @@ export class InputManager {
     let drift =
       this.keys.has('Space') || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
 
+    // Merge touchscreen arcade controls when active
+    if (this.touchControls && this.inputMode === 'touch') {
+      const touch = this.touchControls.sample();
+      throttle = Math.max(throttle, touch.throttle);
+      brake = Math.max(brake, touch.brake);
+      steer = Math.max(-1, Math.min(1, steer + touch.steer));
+      drift = drift || touch.drift;
+    }
+
     // Optional gamepad support (left stick steers, RT/A gas, LT/B brake, X/RB drift)
     const pads = navigator.getGamepads?.() ?? [];
     for (const pad of pads) {
@@ -135,5 +208,6 @@ export class InputManager {
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('pointerdown', this.handlePointerDown);
     window.removeEventListener('blur', this.handleBlur);
+    this.coarsePointerQuery?.removeEventListener('change', this.handlePointerQueryChange);
   }
 }

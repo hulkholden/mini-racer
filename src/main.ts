@@ -27,6 +27,7 @@ import { ArcadeCarPhysics } from './physics/arcadeCarPhysics';
 import { DynamicOverheadCamera } from './camera/dynamicCamera';
 import { GhostRecorder, MultiGhostPlayer, peekBestLapForLevel } from './ghost/ghostSystem';
 import { InputManager } from './input/inputManager';
+import { TouchControls } from './input/touchControls';
 import { formatLapTime, LapTracker } from './race/lapTracker';
 import { CheckpointGuide } from './race/checkpointGuide';
 import { mountTunePanel } from './ui/tunePanel';
@@ -117,14 +118,49 @@ async function bootstrap(): Promise<void> {
   const btnClearGhosts = document.getElementById('btn-clear-ghosts')!;
   const btnToggleDebug = document.getElementById('btn-toggle-debug')!;
   const btnTune = document.getElementById('btn-tune')!;
+  const btnMobileReset = document.getElementById('btn-mobile-reset')!;
+  const btnMobileMenu = document.getElementById('btn-mobile-menu')!;
   const debugPanel = document.getElementById('debug-panel')!;
   const tunePanel = document.getElementById('tune-panel')!;
   const tuneControls = document.getElementById('tune-controls')!;
   const btnTuneReset = document.getElementById('btn-tune-reset')!;
+  const btnTuneClose = document.getElementById('btn-tune-close')!;
   const countdownBanner = document.getElementById('countdown-banner')!;
   const checkpointWarningEl = document.getElementById('checkpoint-warning')!;
   const checkpointWarningTextEl = document.getElementById('checkpoint-warning-text')!;
   const toastEl = document.getElementById('toast')!;
+
+  // Mobile / compact Race Options modal elements
+  const raceMenuDialog = document.getElementById('race-menu-dialog') as HTMLDialogElement;
+  const dialogBestEl = document.getElementById('dialog-best')!;
+  const dialogLastEl = document.getElementById('dialog-last')!;
+  const dialogGhostCountEl = document.getElementById('dialog-ghost-count')!;
+  const btnDialogClose = document.getElementById('btn-dialog-close')!;
+  const btnDialogResume = document.getElementById('btn-dialog-resume')!;
+  const btnDialogRaceStart = document.getElementById('btn-dialog-race-start')!;
+  const btnDialogReset = document.getElementById('btn-dialog-reset')!;
+  const btnDialogAudio = document.getElementById('btn-dialog-audio')!;
+  const btnDialogGhosts = document.getElementById('btn-dialog-ghosts')!;
+  const btnDialogAutoGas = document.getElementById('btn-dialog-auto-gas')!;
+  const btnDialogClearGhosts = document.getElementById('btn-dialog-clear-ghosts')!;
+  const btnDialogTune = document.getElementById('btn-dialog-tune')!;
+  const btnDialogDebug = document.getElementById('btn-dialog-debug')!;
+  const btnDialogMainMenu = document.getElementById('btn-dialog-main-menu')!;
+
+  // Touch driving controls
+  const touchControls = new TouchControls(
+    {
+      root: document.getElementById('touch-controls')!,
+      steerPad: document.getElementById('touch-steer-pad')!,
+      steerLeft: document.getElementById('touch-steer-left')!,
+      steerRight: document.getElementById('touch-steer-right')!,
+      pedals: document.getElementById('touch-pedals')!,
+      gasBtn: document.getElementById('touch-gas')!,
+      brakeBtn: document.getElementById('touch-brake')!,
+      driftBtn: document.getElementById('touch-drift')!,
+    },
+    { onAnyGesture: () => audio.unlock() },
+  );
 
   let toastTimer: number | null = null;
   const showToast = (msg: string, ms = 2400): void => {
@@ -196,9 +232,17 @@ async function bootstrap(): Promise<void> {
   const audio = new AudioEngine();
   void audio.preload('./assets/sfx-bundle.bin');
   const updateAudioHud = (): void => {
-    btnToggleAudio.textContent = `SFX: ${audio.isMuted ? 'OFF' : 'ON'}`;
+    const label = `SFX: ${audio.isMuted ? 'OFF' : 'ON'}`;
+    btnToggleAudio.textContent = label;
+    btnDialogAudio.textContent = label;
   };
   updateAudioHud();
+
+  const updateAutoGasHud = (): void => {
+    btnDialogAutoGas.textContent = `Auto-Gas: ${touchControls.isAutoGas ? 'ON' : 'OFF'}`;
+    btnDialogAutoGas.classList.toggle('is-active', touchControls.isAutoGas);
+  };
+  updateAutoGasHud();
 
   // 4. Car Asset Cache & Active Selection State
   let selectedCarIndex = 0;
@@ -285,6 +329,7 @@ async function bootstrap(): Promise<void> {
   let countdownLocked = false;
   let countdownTimers: number[] = [];
   let screen: AppScreen = 'home';
+  let racePaused = false;
 
   // Fall-off respawn state (used by open-edge tracks with drop-offs)
   const lastSafePos = new THREE.Vector3().copy(track.spawn.position);
@@ -316,8 +361,12 @@ async function bootstrap(): Promise<void> {
   };
 
   const updateGhostHud = (): void => {
-    hudGhostCount.textContent = `Ghosts: ${ghostPlayer.count}`;
-    btnToggleGhosts.textContent = `Ghosts: ${ghostPlayer.isVisible ? 'ON' : 'OFF'}`;
+    const countLabel = `Ghosts: ${ghostPlayer.count}`;
+    const toggleLabel = `Ghosts: ${ghostPlayer.isVisible ? 'ON' : 'OFF'}`;
+    hudGhostCount.textContent = countLabel;
+    dialogGhostCountEl.textContent = countLabel;
+    btnToggleGhosts.textContent = toggleLabel;
+    btnDialogGhosts.textContent = toggleLabel;
   };
 
   const updateCheckpointHud = (): void => {
@@ -478,6 +527,10 @@ async function bootstrap(): Promise<void> {
     hudEl.hidden = !isRacing;
 
     if (!isRacing) {
+      if (raceMenuDialog.open) {
+        raceMenuDialog.close();
+      }
+      racePaused = false;
       clearCountdown();
       clearRespawn();
       checkpointGuide.hide();
@@ -493,8 +546,8 @@ async function bootstrap(): Promise<void> {
       debugPanel.hidden = !physicsDebug.isVisible;
     }
 
-    inputManager.setGameplayEnabled(isRacing);
-    audio.setDrivingLoopsActive(isRacing);
+    inputManager.setGameplayEnabled(isRacing && !racePaused);
+    audio.setDrivingLoopsActive(isRacing && !racePaused);
     renderMenuMetadata();
   };
 
@@ -591,8 +644,72 @@ async function bootstrap(): Promise<void> {
   const toggleDebug = (): void => {
     const on = physicsDebug.toggle();
     setCarDebugXray(on);
-    btnToggleDebug.textContent = `Debug: ${on ? 'ON' : 'OFF'}`;
+    const label = `Debug: ${on ? 'ON' : 'OFF'}`;
+    btnToggleDebug.textContent = label;
+    btnDialogDebug.textContent = label;
   };
+
+  const clearGhosts = (): void => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
+    ghostPlayer.clearAll();
+    lapTracker.setBestTime(null);
+    hudBest.textContent = formatLapTime(null);
+    dialogBestEl.textContent = formatLapTime(null);
+    updateGhostHud();
+    showToast('Cleared all saved ghosts', 1500);
+  };
+
+  const openRaceMenu = (): void => {
+    if (screen !== 'racing' || raceMenuDialog.open) return;
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
+    dialogBestEl.textContent = formatLapTime(lapTracker.bestLapSec);
+    dialogLastEl.textContent = formatLapTime(lapTracker.lastLapSec);
+    updateGhostHud();
+    updateAudioHud();
+    updateAutoGasHud();
+    btnDialogDebug.textContent = `Debug: ${physicsDebug.isVisible ? 'ON' : 'OFF'}`;
+    racePaused = true;
+    inputManager.setGameplayEnabled(false);
+    audio.setDrivingLoopsActive(false);
+    raceMenuDialog.showModal();
+  };
+
+  const closeRaceMenu = (): void => {
+    if (raceMenuDialog.open) {
+      raceMenuDialog.close();
+    }
+  };
+
+  raceMenuDialog.addEventListener('close', () => {
+    raceMenuDialog.returnValue = '';
+    racePaused = false;
+    lastFrameMs = performance.now();
+    accumulator = 0;
+    if (screen === 'racing') {
+      inputManager.setGameplayEnabled(true);
+      audio.setDrivingLoopsActive(true);
+    }
+  });
+
+  // Fallback for browsers without native <dialog closedby="any"> light-dismiss (e.g. Safari)
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const isOutsideDialog = (e: PointerEvent): boolean => {
+      const r = raceMenuDialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressedOutside = false;
+    raceMenuDialog.addEventListener('pointerdown', (e) => {
+      pressedOutside = isOutsideDialog(e);
+    });
+    raceMenuDialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && isOutsideDialog(e)) {
+        raceMenuDialog.close();
+      }
+      pressedOutside = false;
+    });
+  }
 
   const homeMenuButtons = [btnHomeRace, btnHomeCar, btnHomeLevel];
   let homeMenuIdx = 0;
@@ -685,13 +802,7 @@ async function bootstrap(): Promise<void> {
     btnToggleGhosts.blur();
   });
   btnClearGhosts.addEventListener('click', () => {
-    audio.unlock();
-    audio.playUiTick(0, { gainScale: 0.75 });
-    ghostPlayer.clearAll();
-    lapTracker.setBestTime(null);
-    hudBest.textContent = formatLapTime(null);
-    updateGhostHud();
-    showToast('Cleared all saved ghosts', 1500);
+    clearGhosts();
     btnClearGhosts.blur();
   });
   btnToggleDebug.addEventListener('click', () => {
@@ -706,6 +817,74 @@ async function bootstrap(): Promise<void> {
     toggleTune();
     btnTune.blur();
   });
+  btnTuneClose.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
+    tunePanel.hidden = true;
+    btnTuneClose.blur();
+  });
+
+  // Mobile HUD quick buttons & Race Options modal bindings
+  btnMobileReset.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
+    resetCar();
+    btnMobileReset.blur();
+  });
+  btnMobileMenu.addEventListener('click', () => {
+    openRaceMenu();
+    btnMobileMenu.blur();
+  });
+  btnDialogClose.addEventListener('click', () => {
+    audio.playUiTick(0, { gainScale: 0.75 });
+    closeRaceMenu();
+  });
+  btnDialogResume.addEventListener('click', () => {
+    audio.playUiConfirm('primary');
+    closeRaceMenu();
+  });
+  btnDialogRaceStart.addEventListener('click', () => {
+    closeRaceMenu();
+    startRaceCountdown();
+  });
+  btnDialogReset.addEventListener('click', () => {
+    audio.playUiTick(0, { gainScale: 0.75 });
+    closeRaceMenu();
+    resetCar();
+  });
+  btnDialogAudio.addEventListener('click', () => {
+    toggleAudio();
+  });
+  btnDialogGhosts.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
+    toggleGhosts();
+  });
+  btnDialogAutoGas.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
+    const on = touchControls.toggleAutoGas();
+    updateAutoGasHud();
+    showToast(on ? 'Auto-Gas ON' : 'Auto-Gas OFF', 1400);
+  });
+  btnDialogClearGhosts.addEventListener('click', () => {
+    clearGhosts();
+  });
+  btnDialogTune.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
+    closeRaceMenu();
+    tunePanel.hidden = false;
+  });
+  btnDialogDebug.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiTick(0, { gainScale: 0.75 });
+    toggleDebug();
+  });
+  btnDialogMainMenu.addEventListener('click', () => {
+    closeRaceMenu();
+    returnToHomeMenu();
+  });
 
   const inputManager = new InputManager({
     onReset: () => resetCar(),
@@ -718,6 +897,41 @@ async function bootstrap(): Promise<void> {
     onMenu: () => returnToHomeMenu(),
     onAnyGesture: () => audio.unlock(),
   });
+  inputManager.attachTouchControls(touchControls);
+
+  // Touch swipe navigation on Car Select & Level Select screens
+  let swipePointerId: number | null = null;
+  let swipeStartX = 0;
+  let swipeStartY = 0;
+  const handleCanvasSwipeDown = (e: PointerEvent): void => {
+    if (e.pointerType !== 'touch') return;
+    if (screen !== 'car-select' && screen !== 'level-select') return;
+    if (swipePointerId !== null) return;
+    swipePointerId = e.pointerId;
+    swipeStartX = e.clientX;
+    swipeStartY = e.clientY;
+  };
+  const handleCanvasSwipeUp = (e: PointerEvent): void => {
+    if (e.pointerId !== swipePointerId) return;
+    swipePointerId = null;
+    if (screen !== 'car-select' && screen !== 'level-select') return;
+    const dx = e.clientX - swipeStartX;
+    const dy = e.clientY - swipeStartY;
+    if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      const delta = dx < 0 ? 1 : -1;
+      if (screen === 'car-select') {
+        cycleCar(delta);
+      } else {
+        cycleLevel(delta);
+      }
+    }
+  };
+  const handleCanvasSwipeCancel = (e: PointerEvent): void => {
+    if (e.pointerId === swipePointerId) swipePointerId = null;
+  };
+  canvas.addEventListener('pointerdown', handleCanvasSwipeDown, { passive: true });
+  canvas.addEventListener('pointerup', handleCanvasSwipeUp, { passive: true });
+  canvas.addEventListener('pointercancel', handleCanvasSwipeCancel, { passive: true });
 
   // Keyboard navigation while in menus (ignores key repeat so holding arrows never cycles endlessly)
   const handleMenuKeyDown = (e: KeyboardEvent): void => {
@@ -781,15 +995,19 @@ async function bootstrap(): Promise<void> {
   };
   window.addEventListener('keydown', handleMenuKeyDown);
 
-  window.addEventListener('resize', () => {
+  const handleViewportResize = (): void => {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    if (w <= 0 || h <= 0) return;
     const nextAspect = w / h;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(w, h);
     dynamicCamera.resize(nextAspect);
     levelPreviewCamera.resize(nextAspect);
     carShowroom.resize(nextAspect);
-  });
+  };
+  window.addEventListener('resize', handleViewportResize);
+  window.addEventListener('orientationchange', handleViewportResize);
 
   // Boot onto the Main Menu!
   setScreen('home');
@@ -868,6 +1086,12 @@ async function bootstrap(): Promise<void> {
       accumulator = 0;
       levelPreviewCamera.update(frameDt, track.previewCamera);
       renderer.render(trackScene, levelPreviewCamera.camera);
+      return;
+    }
+
+    if (racePaused) {
+      accumulator = 0;
+      renderer.render(trackScene, dynamicCamera.camera);
       return;
     }
 
@@ -1121,8 +1345,14 @@ async function bootstrap(): Promise<void> {
     checkpointGuide.dispose();
     skidMarks.dispose();
     audio.dispose();
+    touchControls.dispose();
     inputManager.dispose();
+    canvas.removeEventListener('pointerdown', handleCanvasSwipeDown);
+    canvas.removeEventListener('pointerup', handleCanvasSwipeUp);
+    canvas.removeEventListener('pointercancel', handleCanvasSwipeCancel);
     window.removeEventListener('keydown', handleMenuKeyDown);
+    window.removeEventListener('resize', handleViewportResize);
+    window.removeEventListener('orientationchange', handleViewportResize);
   });
 }
 

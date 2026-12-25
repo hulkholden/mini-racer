@@ -2,7 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#141820" />
     <title>Mini Racer — Arcade Top-Down Racer</title>
     <link rel="stylesheet" href="./src/styles.css" />
   </head>
@@ -55,7 +59,7 @@
         <button type="button" class="arcade-btn small" id="btn-car-back">← MENU</button>
         <span class="selector-badge">CAR SELECT</span>
         <button type="button" class="arcade-btn small ghost" id="btn-car-honk" title="Honk horn (H)">
-          HONK (H)
+          HONK<span class="kbd-hint"> (H)</span>
         </button>
       </div>
 
@@ -203,100 +207,221 @@
 
     <!-- In-Race HUD -->
     <div class="hud" id="hud" hidden>
-      <header class="hud-top">
-        <div class="card timing-card">
-          <div class="metric-row">
-            <span class="label">LAP</span>
-            <span class="value" id="hud-lap">1</span>
-          </div>
-          <div class="metric-row">
-            <span class="label">TIME</span>
-            <span class="value mono" id="hud-time">00:00.00</span>
-          </div>
-          <div class="metric-row">
-            <span class="label">BEST</span>
-            <span class="value mono accent" id="hud-best">--:--.--</span>
-          </div>
-          <div class="metric-row">
-            <span class="label">LAST</span>
-            <span class="value mono muted" id="hud-last">--:--.--</span>
-          </div>
-          <div class="metric-row">
-            <span class="label">CP</span>
-            <span class="value mono" id="hud-cp">0 / 0</span>
-          </div>
+      <div class="card timing-card">
+        <div class="metric-row metric-lap">
+          <span class="label">LAP</span>
+          <span class="value" id="hud-lap">1</span>
         </div>
+        <div class="metric-row metric-time">
+          <span class="label">TIME</span>
+          <span class="value mono" id="hud-time">00:00.00</span>
+        </div>
+        <div class="metric-row metric-best">
+          <span class="label">BEST</span>
+          <span class="value mono accent" id="hud-best">--:--.--</span>
+        </div>
+        <div class="metric-row metric-last">
+          <span class="label">LAST</span>
+          <span class="value mono muted" id="hud-last">--:--.--</span>
+        </div>
+        <div class="metric-row metric-cp">
+          <span class="label">CP</span>
+          <span class="value mono" id="hud-cp">0 / 0</span>
+        </div>
+      </div>
 
-        <div class="card status-card">
-          <div class="badge-row">
-            <span class="pill" id="hud-ghost-count">Ghosts: 0</span>
-            <span class="pill status-pill" id="hud-airborne" hidden>AIR!</span>
-            <span class="pill drift-pill" id="hud-drift" hidden>DRIFT</span>
-            <span class="pill offtrack-pill" id="hud-offtrack" hidden>OFF TRACK</span>
-          </div>
-          <div class="action-row">
-            <button type="button" class="btn" id="btn-menu" title="Return to Main Menu (Esc)">
-              Menu
-            </button>
-            <button type="button" class="btn" id="btn-race-start" title="3-2-1-GO race countdown (Enter)">
-              3-2-1 Race
-            </button>
-            <button type="button" class="btn" id="btn-toggle-audio" title="Mute / unmute SFX (M)">
-              SFX: ON
-            </button>
-            <button type="button" class="btn" id="btn-toggle-ghosts" title="Toggle ghost cars (G)">
-              Ghosts: ON
-            </button>
-            <button type="button" class="btn" id="btn-reset" title="Reset car to start (R)">
-              Reset
-            </button>
-            <button type="button" class="btn" id="btn-clear-ghosts" title="Clear saved ghosts">
-              Clear Ghosts
-            </button>
-            <button type="button" class="btn" id="btn-toggle-debug" title="Toggle Rapier physics wireframe overlay (P)">
-              Debug: OFF
-            </button>
-            <button type="button" class="btn primary" id="btn-tune" title="Toggle physics & camera tuning (T)">
-              Tune
-            </button>
-          </div>
+      <div class="card status-card">
+        <div class="badge-row">
+          <span class="pill" id="hud-ghost-count">Ghosts: 0</span>
+          <span class="pill status-pill" id="hud-airborne" hidden>AIR!</span>
+          <span class="pill drift-pill" id="hud-drift" hidden>DRIFT</span>
+          <span class="pill offtrack-pill" id="hud-offtrack" hidden>OFF TRACK</span>
         </div>
-      </header>
+        <div class="action-row">
+          <button type="button" class="btn" id="btn-menu" title="Return to Main Menu (Esc)">
+            Menu
+          </button>
+          <button type="button" class="btn" id="btn-race-start" title="3-2-1-GO race countdown (Enter)">
+            3-2-1 Race
+          </button>
+          <button type="button" class="btn" id="btn-toggle-audio" title="Mute / unmute SFX (M)">
+            SFX: ON
+          </button>
+          <button type="button" class="btn" id="btn-toggle-ghosts" title="Toggle ghost cars (G)">
+            Ghosts: ON
+          </button>
+          <button type="button" class="btn" id="btn-reset" title="Reset car to start (R)">
+            Reset
+          </button>
+          <button type="button" class="btn" id="btn-clear-ghosts" title="Clear saved ghosts">
+            Clear Ghosts
+          </button>
+          <button type="button" class="btn" id="btn-toggle-debug" title="Toggle Rapier physics wireframe overlay (P)">
+            Debug: OFF
+          </button>
+          <button type="button" class="btn primary" id="btn-tune" title="Toggle physics & camera tuning (T)">
+            Tune
+          </button>
+        </div>
+      </div>
+
+      <div class="mobile-hud-actions" aria-label="Quick race controls">
+        <button
+          type="button"
+          class="btn icon-btn"
+          id="btn-mobile-reset"
+          aria-label="Reset car to start"
+          title="Reset car"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="btn icon-btn"
+          id="btn-mobile-menu"
+          aria-label="Race options"
+          title="Race options"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+      </div>
 
       <aside class="card debug-panel mono" id="debug-panel" hidden></aside>
 
       <aside class="card tune-panel" id="tune-panel" hidden>
         <div class="tune-header">
           <h2>Physics &amp; Camera Tuning</h2>
-          <button type="button" class="btn small" id="btn-tune-reset">Defaults</button>
+          <div class="tune-header-actions">
+            <button type="button" class="btn small" id="btn-tune-reset">Defaults</button>
+            <button type="button" class="btn small icon-close-btn" id="btn-tune-close" aria-label="Close tuning panel">
+              ✕
+            </button>
+          </div>
         </div>
         <div class="tune-grid" id="tune-controls"></div>
       </aside>
 
-      <footer class="hud-bottom">
-        <div class="card speed-card">
+      <div class="card speed-card">
+        <div class="speed-readout">
           <div class="speed-number mono" id="hud-speed">0</div>
           <div class="speed-unit">KM/H</div>
-          <div class="speed-bar-track">
-            <div class="speed-bar-fill" id="hud-speed-bar"></div>
+        </div>
+        <div class="speed-bar-track">
+          <div class="speed-bar-fill" id="hud-speed-bar"></div>
+        </div>
+      </div>
+
+      <div class="card controls-card">
+        <span><kbd>↑</kbd><kbd>↓</kbd> or <kbd>W</kbd><kbd>S</kbd> Gas / Brake</span>
+        <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> Steer</span>
+        <span><kbd>Space</kbd> Drift</span>
+        <span><kbd>H</kbd> Horn</span>
+        <span><kbd>Enter</kbd> 3-2-1</span>
+        <span><kbd>R</kbd> Reset</span>
+        <span><kbd>G</kbd> Ghosts</span>
+        <span><kbd>M</kbd> Mute</span>
+        <span><kbd>P</kbd> Physics</span>
+        <span><kbd>T</kbd> Tune</span>
+        <span><kbd>Esc</kbd> Menu</span>
+      </div>
+
+      <div class="touch-controls" id="touch-controls" aria-label="Touch driving controls">
+        <div class="touch-steer-pad" id="touch-steer-pad" role="group" aria-label="Steering">
+          <div class="touch-key touch-steer-btn" id="touch-steer-left" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true">
+              <path d="M15.5 4.5 7 12l8.5 7.5V4.5Z" />
+            </svg>
+          </div>
+          <div class="touch-steer-divider" aria-hidden="true"></div>
+          <div class="touch-key touch-steer-btn" id="touch-steer-right" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true">
+              <path d="M8.5 4.5 17 12l-8.5 7.5V4.5Z" />
+            </svg>
           </div>
         </div>
 
-        <div class="card controls-card">
-          <span><kbd>↑</kbd><kbd>↓</kbd> or <kbd>W</kbd><kbd>S</kbd> Gas / Brake</span>
-          <span><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> Steer</span>
-          <span><kbd>Space</kbd> Drift</span>
-          <span><kbd>H</kbd> Horn</span>
-          <span><kbd>Enter</kbd> 3-2-1</span>
-          <span><kbd>R</kbd> Reset</span>
-          <span><kbd>G</kbd> Ghosts</span>
-          <span><kbd>M</kbd> Mute</span>
-          <span><kbd>P</kbd> Physics</span>
-          <span><kbd>T</kbd> Tune</span>
-          <span><kbd>Esc</kbd> Menu</span>
+        <div class="touch-pedals" id="touch-pedals" role="group" aria-label="Pedals">
+          <div class="touch-key touch-pedal drift" id="touch-drift" data-pedal="drift">
+            <span class="touch-pedal-label">DRIFT</span>
+          </div>
+          <div class="touch-key touch-pedal brake" id="touch-brake" data-pedal="brake">
+            <span class="touch-pedal-label">BRAKE</span>
+          </div>
+          <div class="touch-key touch-pedal gas" id="touch-gas" data-pedal="gas">
+            <span class="touch-pedal-label">GAS</span>
+            <span class="touch-auto-tag" aria-hidden="true">AUTO</span>
+          </div>
         </div>
-      </footer>
+      </div>
     </div>
+
+    <!-- Mobile / Compact Race Pause & Options Modal -->
+    <dialog
+      class="race-menu-dialog"
+      id="race-menu-dialog"
+      closedby="any"
+      aria-labelledby="race-menu-title"
+    >
+      <div class="race-menu-header">
+        <h1 class="race-menu-title" id="race-menu-title">RACE OPTIONS</h1>
+        <button
+          type="button"
+          class="btn icon-close-btn"
+          id="btn-dialog-close"
+          aria-label="Close options"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="race-menu-stats mono" id="race-menu-stats">
+        <span>BEST: <strong id="dialog-best">--:--.--</strong></span>
+        <span>LAST: <strong id="dialog-last">--:--.--</strong></span>
+        <span id="dialog-ghost-count">Ghosts: 0</span>
+      </div>
+
+      <div class="race-menu-actions">
+        <button type="button" class="arcade-btn primary" id="btn-dialog-resume" autofocus>
+          RESUME RACE
+        </button>
+        <div class="race-menu-grid">
+          <button type="button" class="btn menu-sheet-btn" id="btn-dialog-race-start">
+            3-2-1 Race
+          </button>
+          <button type="button" class="btn menu-sheet-btn" id="btn-dialog-reset">
+            Reset Car
+          </button>
+          <button type="button" class="btn menu-sheet-btn" id="btn-dialog-audio">
+            SFX: ON
+          </button>
+          <button type="button" class="btn menu-sheet-btn" id="btn-dialog-ghosts">
+            Ghosts: ON
+          </button>
+          <button type="button" class="btn menu-sheet-btn" id="btn-dialog-auto-gas">
+            Auto-Gas: OFF
+          </button>
+          <button type="button" class="btn menu-sheet-btn" id="btn-dialog-clear-ghosts">
+            Clear Ghosts
+          </button>
+          <button type="button" class="btn menu-sheet-btn" id="btn-dialog-tune">
+            Tune Physics
+          </button>
+          <button type="button" class="btn menu-sheet-btn" id="btn-dialog-debug">
+            Debug: OFF
+          </button>
+        </div>
+        <button type="button" class="arcade-btn small" id="btn-dialog-main-menu">
+          ← MAIN MENU
+        </button>
+      </div>
+    </dialog>
 
     <div class="countdown-banner" id="countdown-banner" hidden>3</div>
     <div class="checkpoint-warning" id="checkpoint-warning" hidden>
