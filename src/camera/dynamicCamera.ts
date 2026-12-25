@@ -13,21 +13,30 @@ export class DynamicOverheadCamera {
   private readonly lookTarget = new THREE.Vector3();
   private readonly smoothLookAhead = new THREE.Vector3();
   private smoothHeight: number;
+  private aspect: number;
   private initialized = false;
 
   constructor(aspect: number, params: CameraParams) {
+    this.aspect = aspect;
     this.camera = new THREE.PerspectiveCamera(42, aspect, 0.5, 340);
-    this.smoothHeight = params.minHeight;
+    this.smoothHeight = params.minHeight * this.getAspectHeightScale();
+  }
+
+  private getAspectHeightScale(): number {
+    // Pull camera higher on narrow/portrait viewports so horizontal track sightlines stay wide
+    if (this.aspect >= 1.15) return 1.0;
+    return Math.min(1.58, Math.sqrt(1.15 / Math.max(0.42, this.aspect)));
   }
 
   resize(aspect: number): void {
+    this.aspect = aspect;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
   }
 
   snapTo(carPos: THREE.Vector3, params: CameraParams): void {
     this.smoothLookAhead.set(0, 0, 0);
-    this.smoothHeight = params.minHeight;
+    this.smoothHeight = params.minHeight * this.getAspectHeightScale();
     this.lookTarget.set(carPos.x, carPos.y * 0.5, carPos.z);
     const backOffset = this.smoothHeight * params.pitchTiltRatio;
     this.camera.position.set(
@@ -79,7 +88,9 @@ export class DynamicOverheadCamera {
 
     this.smoothLookAhead.lerp(desiredAhead, followAlpha);
 
-    const desiredHeight = THREE.MathUtils.lerp(params.minHeight, params.maxHeight, zoomFactor);
+    const aspectScale = this.getAspectHeightScale();
+    const desiredHeight =
+      THREE.MathUtils.lerp(params.minHeight, params.maxHeight, zoomFactor) * aspectScale;
     this.smoothHeight = THREE.MathUtils.lerp(this.smoothHeight, desiredHeight, zoomAlpha);
 
     const desiredLookX = carPos.x + this.smoothLookAhead.x;
