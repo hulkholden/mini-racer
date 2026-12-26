@@ -8,13 +8,16 @@ import type { TrackPreviewCameraConfig } from '../track/trackTypes';
 export class LevelPreviewCamera {
   readonly camera: THREE.PerspectiveCamera;
   private angle = 0.55;
+  private aspect: number;
   private readonly lookTarget = new THREE.Vector3();
 
   constructor(aspect: number) {
+    this.aspect = aspect;
     this.camera = new THREE.PerspectiveCamera(44, aspect, 0.5, 460);
   }
 
   resize(aspect: number): void {
+    this.aspect = aspect;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
   }
@@ -27,8 +30,12 @@ export class LevelPreviewCamera {
     const safeDt = Math.min(0.05, dt);
     this.angle += safeDt * config.orbitSpeed;
 
-    const targetFov = config.fov ?? 44;
-    if (this.camera.fov !== targetFov) {
+    const baseFov = config.fov ?? 44;
+    const targetFov =
+      this.aspect < 1.0
+        ? Math.min(62, baseFov * Math.sqrt(1.0 / Math.max(0.48, this.aspect)))
+        : baseFov;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
       this.camera.fov = targetFov;
       this.camera.updateProjectionMatrix();
     }
