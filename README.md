@@ -2,7 +2,7 @@
 
 An arcadey overhead 3D racer in the style of Micro Machines, built with Three.js, Rapier 3D, and Bun.
 
-Play the live build at [hulkholden.github.io/mini-racer](https://hulkholden.github.io/mini-racer/).
+Play the live build at [mini-racer.holden.dev](https://mini-racer.holden.dev).
 
 ## Running locally
 
@@ -31,18 +31,18 @@ Open `http://localhost:3000/`. Run `bun run build` to produce the standalone sta
 
 Gamepad left stick + triggers are also supported. Completing a full figure-8 lap saves that run as a ghost and replays all recorded laps simultaneously using fixed-tick (`60 Hz`) pose interpolation.
 
-## Publishing to GitHub Pages
+## Deploying to Cloudflare Workers
 
-The [Pages workflow](.github/workflows/pages.yml) publishes the live site whenever you push a tag matching `v*`. It builds the tagged commit with the Bun version in `package.json` and the frozen lockfile, typechecks, and uploads only `dist/`. Branch pushes and tag deletions skip deployment.
+The [Deploy workflow](.github/workflows/deploy.yml) builds, typechecks, and validates static assets on pull requests, and deploys `dist/` to Cloudflare Workers Static Assets (`mini-racer.holden.dev`) via Cloudflare's `cf` CLI on pushes to `main` or manual `workflow_dispatch`.
 
-To publish a release, bump the version in `package.json`, commit, tag, and push the tag:
+To preview or deploy locally (requires Node.js 22.18+ for `cf`):
 
 ```sh
-git tag -a v0.1.0 -m "Release v0.1.0"
-git push origin refs/tags/v0.1.0
+bun run deploy:dry-run
+bun run deploy
 ```
 
-[Check the deployment](https://github.com/hulkholden/mini-racer/actions/workflows/pages.yml) for build logs and the live URL. The repository uses GitHub Actions as the Pages source, and the `github-pages` environment allows tags matching `v*`.
+[Check the deployment workflow](https://github.com/hulkholden/mini-racer/actions/workflows/deploy.yml) for build and deploy logs.
 
 ## Adding cars and levels
 

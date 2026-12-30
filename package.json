@@ -10,7 +10,9 @@
     "build:models": "bun scripts/build-models.ts",
     "build:assets": "bun scripts/build-assets.ts",
     "build": "bun run build:sfx && bun run build:assets && rm -rf dist && bun build index.html --outdir dist --minify --public-path ./ && cp -r public/* dist/",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "deploy:dry-run": "bun run build && cf deploy dist --dry-run",
+    "deploy": "bun run build && cf deploy dist"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.14.0",
@@ -19,6 +21,7 @@
   "devDependencies": {
     "@types/bun": "latest",
     "@types/three": "^0.174.0",
+    "cf": "^1.4.0",
     "typescript": "^5.8.0"
   }
 }
